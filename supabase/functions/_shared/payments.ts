@@ -6,7 +6,7 @@ export type PaymentInfo = {
   id: string; status: "approved" | "pending" | "failed" | "refunded"; amount: number; reference: string | null;
   detail: string; charge: Omit<Charge, "id" | "expires_at"> | null;
 };
-export type CreatePix = { reference: string; amount: number; description: string; email: string; expiresAt: Date; notifyUrl: string };
+export type CreatePix = { reference: string; amount: number; description: string; email: string; name?: string | null; cpf?: string | null; expiresAt: Date; notifyUrl: string };
 
 export interface PaymentProvider {
   name: string;
@@ -31,6 +31,17 @@ async function hmacHex(secret: string, msg: string) {
   return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+// nome e CPF do pagador entram no antifraude do Mercado Pago (sem eles, mais PIX "rejected_high_risk")
+function payer(c: CreatePix) {
+  const [first, ...rest] = String(c.name ?? "").trim().split(/\s+/).filter(Boolean);
+  const cpf = String(c.cpf ?? "").replace(/\D/g, "");
+  return {
+    email: c.email,
+    ...(first ? { first_name: first, last_name: rest.join(" ") || first } : {}),
+    ...(cpf.length === 11 ? { identification: { type: "CPF", number: cpf } } : {}),
+  };
+}
+
 function mercadoPago(token: string, webhookSecret?: string): PaymentProvider {
   const API = "https://api.mercadopago.com/v1/payments";
   const call = async (url: string, init: RequestInit = {}): Promise<MpPayment> => {
@@ -51,7 +62,7 @@ function mercadoPago(token: string, webhookSecret?: string): PaymentProvider {
         headers: { "X-Idempotency-Key": `rs-deposit-${c.reference}` },
         body: JSON.stringify({
           transaction_amount: c.amount, description: c.description, payment_method_id: "pix",
-          payer: { email: c.email }, external_reference: c.reference, notification_url: c.notifyUrl,
+          payer: payer(c), external_reference: c.reference, notification_url: c.notifyUrl,
           date_of_expiration: brIso(c.expiresAt),
         }),
       });
