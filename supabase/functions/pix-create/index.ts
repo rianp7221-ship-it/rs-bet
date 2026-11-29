@@ -34,10 +34,11 @@ Deno.serve(async (req) => {
       }
       return json({ error: "Este PIX expirou. Gere um novo depósito." }, 409);
     }
+    const { data: prof } = await sb.from("profiles").select("full_name, cpf").eq("id", user.id).maybeSingle();
     const minutes = Math.min(Math.max(Number(s?.value) || 30, 30), 1440);
     const c = await gw.createPix({
       reference: String(tx.id), amount: Number(tx.amount), description: `Depósito Real Sports #${tx.id}`,
-      email: user.email ?? `${user.id}@realsports.online`, expiresAt: new Date(Date.now() + minutes * 60_000),
+      email: user.email ?? `${user.id}@realsports.online`, name: prof?.full_name, cpf: prof?.cpf, expiresAt: new Date(Date.now() + minutes * 60_000),
       notifyUrl: `${url}/functions/v1/pix-webhook`,
     });
     const { data: upd, error } = await sb.from("transactions")
