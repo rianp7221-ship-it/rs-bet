@@ -63,8 +63,9 @@
 
   async function sendMessage(userId) {
     const v = await A().ask(userId ? "Enviar mensagem" : "Mensagem para todos os jogadores", [
-      { name: "title", label: "Título", required: true }, { name: "body", label: "Mensagem", type: "textarea" }], "Enviar");
-    if (v) { const n = await A().act("admin_send_notification", { p_user: userId, p_title: v.title, p_body: v.body }); if (n) RS.toast(`Enviada para ${n} jogador(es)`, "ok"); }
+      { name: "title", label: "Título", required: true }, { name: "body", label: "Mensagem", type: "textarea" },
+      { name: "popup", label: "Onde aparece", value: "0", options: [["0", "Só no sino"], ["1", "Na tela do cliente (abre sozinho até ele tocar em Entendi)"]] }], "Enviar");
+    if (v) { const n = await A().act("admin_send_notification", { p_user: userId, p_title: v.title, p_body: v.body, p_popup: v.popup === "1" }); if (n) RS.toast(`Enviada para ${n} jogador(es)`, "ok"); }
   }
 
   async function profile(id) {
