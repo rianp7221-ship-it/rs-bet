@@ -4,7 +4,7 @@
 // Publicar com --no-verify-jwt (o gateway não manda JWT).
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { cors, json } from "../_shared/auth.ts";
-import { type PaymentProvider, paymentProvider } from "../_shared/payments.ts";
+import { type PaymentProvider, paymentProviders } from "../_shared/payments.ts";
 
 async function settle(sb: SupabaseClient, gw: PaymentProvider, chargeId: string): Promise<string> {
   const { data: tx } = await sb.from("transactions").select("id, status, expires_at")
@@ -32,27 +32,33 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const url = new URL(req.url);
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-  let gw: PaymentProvider;
-  try { gw = paymentProvider(); } catch (e) { return json({ error: (e as Error).message }, 503); }
+  const gws = paymentProviders();
+  if (!gws.length) return json({ error: "Gateway PIX não configurado" }, 503);
 
   if (url.searchParams.get("mode") === "reconcile") {
     const secret = Deno.env.get("CRON_SECRET");
     if (!secret || req.headers.get("x-cron-secret") !== secret) return json({ error: "Sem permissão" }, 401);
-    const { data: rows } = await sb.from("transactions").select("provider_id").eq("type", "deposit").eq("status", "pending")
-      .eq("gateway", gw.name).not("provider_id", "is", null)
-      .gte("created_at", new Date(Date.now() - 3 * 86400_000).toISOString()).order("created_at").limit(100);
-    const out: Record<string, number> = {};
-    for (const r of rows ?? []) {
-      try { const s = await settle(sb, gw, r.provider_id); out[s] = (out[s] ?? 0) + 1; }
-      catch (e) { console.error("reconcile", r.provider_id, (e as Error).message); out.erro = (out.erro ?? 0) + 1; }
+    const out: Record<string, number> = { checked: 0 };
+    for (const gw of gws) {
+      const { data: rows } = await sb.from("transactions").select("provider_id").eq("type", "deposit").eq("status", "pending")
+        .eq("gateway", gw.name).not("provider_id", "is", null)
+        .gte("created_at", new Date(Date.now() - 3 * 86400_000).toISOString()).order("created_at").limit(100);
+      out.checked += rows?.length ?? 0;
+      for (const r of rows ?? []) {
+        try { const s = await settle(sb, gw, r.provider_id); out[s] = (out[s] ?? 0) + 1; }
+        catch (e) { console.error("reconcile", r.provider_id, (e as Error).message); out.erro = (out.erro ?? 0) + 1; }
+      }
     }
-    return json({ checked: rows?.length ?? 0, ...out });
+    return json(out);
   }
 
   const body = await req.json().catch(() => null);
-  let id: string | null;
-  try { id = await gw.webhookPaymentId(req, url, body); } catch (e) { return json({ error: (e as Error).message }, 401); }
-  if (!id) return json({ ignored: true });
+  let id: string | null = null, gw: PaymentProvider | null = null;
+  for (const g of gws) {
+    try { id = await g.webhookPaymentId(req, url, body); } catch (e) { return json({ error: (e as Error).message }, 401); }
+    if (id) { gw = g; break; }
+  }
+  if (!id || !gw) return json({ ignored: true });
   try {
     return json({ result: await settle(sb, gw, id) });
   } catch (e) {

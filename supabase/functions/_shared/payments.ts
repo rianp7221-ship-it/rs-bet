@@ -98,12 +98,98 @@ function mercadoPago(token: string, webhookSecret?: string): PaymentProvider {
   };
 }
 
+// ---------- Efí (API Pix do Bacen, exige certificado mTLS) ----------
+// Secrets: EFI_CLIENT_ID, EFI_CLIENT_SECRET, EFI_CERT e EFI_KEY (PEM do .p12 de Produção), EFI_PIX_KEY
+// e, opcional, EFI_WEBHOOK_TOKEN (vai na URL do webhook cadastrado na Efí).
+type EfiCob = {
+  txid: string; status: string; pixCopiaECola?: string; loc?: { id: number };
+  calendario: { criacao: string; expiracao: number }; valor: { original: string };
+  pix?: { valor: string; devolucoes?: { status: string }[] }[];
+};
+
+function efiApi() {
+  const env = (k: string) => { const v = Deno.env.get(k); if (!v) throw new Error(`Efí não configurada (secret ${k})`); return v; };
+  const client = Deno.createHttpClient({ cert: env("EFI_CERT"), key: env("EFI_KEY") });
+  const basic = btoa(`${env("EFI_CLIENT_ID")}:${env("EFI_CLIENT_SECRET")}`);
+  let token = "", until = 0;
+  const call = async <T>(path: string, init: RequestInit = {}): Promise<T> => {
+    if (Date.now() > until) {
+      const r = await fetch("https://pix.api.efipay.com.br/oauth/token", {
+        method: "POST", client, headers: { Authorization: `Basic ${basic}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ grant_type: "client_credentials" }),
+      } as RequestInit);
+      const b = await r.json().catch(() => ({}));
+      if (!b.access_token) throw new Error(`Efí ${r.status}: login recusado`);
+      token = b.access_token; until = Date.now() + (Number(b.expires_in) - 120) * 1000;
+    }
+    const r = await fetch(`https://pix.api.efipay.com.br${path}`, {
+      ...init, client, headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", ...init.headers },
+    } as RequestInit);
+    const b = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(`Efí ${r.status}: ${b?.mensagem ?? b?.nome ?? "erro"}`);
+    return b as T;
+  };
+  return { call, pixKey: env("EFI_PIX_KEY") };
+}
+
+const efiTxid = (ref: string) => {
+  const head = `rsdep${ref.replace(/\D/g, "")}x`;
+  return head + crypto.randomUUID().replace(/-/g, "").slice(0, 32 - head.length);
+};
+
+function efi(): PaymentProvider {
+  const { call, pixKey } = efiApi();
+  const qr = async (c: EfiCob) => {
+    if (!c.pixCopiaECola) return null;
+    const img = c.loc ? await call<{ imagemQrcode?: string }>(`/v2/loc/${c.loc.id}/qrcode`).catch(() => null) : null;
+    return { qr_code: c.pixCopiaECola, qr_base64: img?.imagemQrcode?.replace(/^data:image\/\w+;base64,/, "") ?? null, ticket_url: null };
+  };
+  return {
+    name: "efi",
+    async createPix(c) {
+      const cpf = String(c.cpf ?? "").replace(/\D/g, "");
+      const nome = String(c.name ?? "").trim().slice(0, 200);
+      const cob = await call<EfiCob>(`/v2/cob/${efiTxid(c.reference)}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          calendario: { expiracao: Math.max(60, Math.round((c.expiresAt.getTime() - Date.now()) / 1000)) },
+          ...(cpf.length === 11 && nome ? { devedor: { cpf, nome } } : {}),
+          valor: { original: c.amount.toFixed(2) }, chave: pixKey, solicitacaoPagador: c.description.slice(0, 140),
+        }),
+      });
+      const ch = await qr(cob);
+      if (!ch) throw new Error("Efí não devolveu o código PIX");
+      return { id: cob.txid, ...ch, expires_at: c.expiresAt.toISOString() };
+    },
+    async getPayment(id) {
+      const c = await call<EfiCob>(`/v2/cob/${encodeURIComponent(id)}`);
+      const paid = (c.pix ?? []).reduce((s, p) => s + Number(p.valor), 0);
+      const refunded = (c.pix ?? []).some((p) => p.devolucoes?.some((d) => d.status === "DEVOLVIDO"));
+      const expired = new Date(c.calendario.criacao).getTime() + c.calendario.expiracao * 1000 < Date.now();
+      const status = c.status === "CONCLUIDA" ? (refunded ? "refunded" : "approved")
+        : c.status.startsWith("REMOVIDA") || expired ? "failed" : "pending";
+      return {
+        id: c.txid, amount: paid || Number(c.valor.original), reference: c.txid.match(/^rsdep(\d+)x/)?.[1] ?? null,
+        status, detail: `${c.status}${status === "failed" && c.status === "ATIVA" ? "/expirada" : ""}`,
+        charge: status === "pending" ? await qr(c) : null,
+      };
+    },
+    async webhookPaymentId(_req, url, body) {
+      const want = Deno.env.get("EFI_WEBHOOK_TOKEN");
+      if (want && url.searchParams.get("efi") !== want) return null;
+      const pix = (body?.pix as { txid?: string }[] | undefined) ?? [];
+      return pix.map((p) => p.txid).find((t) => !!t && /^rsdep\d+x\w+$/.test(t)) ?? null;
+    },
+  };
+}
+
 const PROVIDERS: Record<string, () => PaymentProvider> = {
   mercadopago: () => {
     const t = Deno.env.get("MP_ACCESS_TOKEN");
     if (!t) throw new Error("Gateway PIX não configurado (secret MP_ACCESS_TOKEN)");
     return mercadoPago(t, Deno.env.get("MP_WEBHOOK_SECRET") ?? undefined);
   },
+  efi,
 };
 
 export function paymentProvider(): PaymentProvider {
@@ -111,6 +197,12 @@ export function paymentProvider(): PaymentProvider {
   const make = PROVIDERS[name];
   if (!make) throw new Error(`Gateway PIX desconhecido: ${name}`);
   return make();
+}
+
+// Todos os gateways com credenciais salvas: o webhook e a conciliação continuam valendo para os PIX
+// gerados antes de trocar PAYMENT_PROVIDER.
+export function paymentProviders(): PaymentProvider[] {
+  return Object.values(PROVIDERS).flatMap((make) => { try { return [make()]; } catch { return []; } });
 }
 
 // ---------- Envio de PIX (saque automático) ----------
@@ -123,7 +215,39 @@ export interface PayoutProvider {
   sendPix(p: SendPix): Promise<PayoutResult>;
 }
 
-const PAYOUTS: Record<string, () => PayoutProvider> = {};
+const PAYOUTS: Record<string, () => PayoutProvider> = {
+  efi: () => {
+    const { call, pixKey } = efiApi();
+    const chave = (k: string, t: string) => {
+      const d = k.replace(/\D/g, "");
+      if (t === "cpf" || t === "cnpj") return d;
+      if (t === "telefone") return `+${d.length <= 11 ? "55" : ""}${d}`;
+      return t === "email" ? k.trim().toLowerCase() : k.trim();
+    };
+    return {
+      name: "efi",
+      async sendPix(p) {
+        const idEnvio = p.reference.replace(/[^a-zA-Z0-9]/g, "").slice(0, 35);
+        type Envio = { e2eId?: string; status: string };
+        let r: Envio;
+        try {
+          r = await call<Envio>(`/v2/gn/pix/${idEnvio}`, {
+            method: "PUT",
+            body: JSON.stringify({ valor: p.amount.toFixed(2), pagador: { chave: pixKey, infoPagador: p.description.slice(0, 140) },
+              favorecido: { chave: chave(p.key, p.keyType) } }),
+          });
+        } catch (e) { return { id: null, ok: false, detail: (e as Error).message }; }
+        // o envio é assíncrono: espera alguns segundos pelo resultado final
+        for (let i = 0; i < 5 && r.status === "EM_PROCESSAMENTO"; i++) {
+          await new Promise((ok) => setTimeout(ok, 2000));
+          r = await call<Envio>(`/v2/gn/pix/enviados/id-envio/${idEnvio}`).catch(() => r);
+        }
+        const ok = r.status !== "NAO_REALIZADO" && r.status !== "DEVOLVIDO";
+        return { id: r.e2eId ?? idEnvio, ok, detail: r.status };
+      },
+    };
+  },
+};
 
 export function payoutProvider(): PayoutProvider | null {
   const name = Deno.env.get("PAYOUT_PROVIDER");
