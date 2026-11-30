@@ -81,6 +81,7 @@
     RS.$("#hdr-avatar").onclick = togglePop;
     RS.$("#hdr-bell").onclick = showNotifications;
     bell();
+    popups();
     pushSync();
     setTimeout(pushAsk, 8000);
     if (!sessionStorage.getItem("rs-login-logged")) {
@@ -137,6 +138,24 @@
     const { count } = await sb.from("notifications").select("id", { count: "exact", head: true }).eq("user_id", me.id).is("read_at", null);
     const d = RS.$("#bell-dot");
     if (d) d.hidden = !count;
+  }
+  // avisos marcados "na tela" no admin: abrem sozinhos, um por vez, até o cliente tocar em Entendi
+  async function popups() {
+    if (!me || document.querySelector(".ntf-pop")) return;
+    const { data } = await sb.from("notifications").select("id, title, body").eq("user_id", me.id).eq("popup", true).is("read_at", null).order("created_at").limit(1);
+    const n = data?.[0];
+    if (!n) return;
+    const m = RS.modal(`<h3>${RS.esc(n.title)}</h3>${n.body ? `<p style="white-space:pre-line">${RS.esc(n.body)}</p>` : ""}
+      <button class="btn btn-green w-full" style="margin-top:12px">Entendi</button>`);
+    m.classList.add("ntf-pop");
+    m.querySelector(".rs-modal-x").remove();
+    m.addEventListener("click", (e) => { if (e.target === m) e.stopImmediatePropagation(); }, true);
+    RS.$(".btn", m).onclick = async () => {
+      await sb.rpc("notification_seen", { p_id: n.id });
+      m.remove();
+      bell();
+      popups();
+    };
   }
   async function showNotifications() {
     const { data } = await sb.from("notifications").select("*").eq("user_id", me.id).order("created_at", { ascending: false }).limit(30);
@@ -813,7 +832,7 @@
     userCh = null;
     if (!uid) return;
     userCh = sb.channel("user:" + uid, { config: { private: true } })
-      .on("broadcast", { event: "notif" }, ({ payload }) => { RS.toast("🔔 " + payload.title, "info"); bell(); })
+      .on("broadcast", { event: "notif" }, ({ payload }) => { if (payload.popup) popups(); else RS.toast("🔔 " + payload.title, "info"); bell(); })
       .on("broadcast", { event: "tx" }, ({ payload }) => document.dispatchEvent(new CustomEvent("rs:tx", { detail: payload })))
       .subscribe();
     userCh.uid = uid;
