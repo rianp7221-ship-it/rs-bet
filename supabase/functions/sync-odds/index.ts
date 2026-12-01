@@ -181,8 +181,10 @@ const oddsJump = (m: Started, o: { home?: number | null; draw?: number | null; a
   });
 // placar mudou desde a última leitura = gol (o evento de gol da API às vezes chega depois do placar)
 const GOAL_LOCK_MS = 90_000;
-// busca completa: ligas com jogo dentro deste prazo atualizam a cada rodada, as demais 1 vez por hora
+// busca completa: ligas com jogo dentro deste prazo atualizam a cada rodada; as demais em rodízio (modo rotate, cron a cada minuto)
 const NEAR_MS = 6 * 3600_000;
+// ligas por chamada do rodízio: o catálogo inteiro (~400 ligas) numa execução só estoura o limite de recursos da Edge Function (546)
+const ROTATE = 6;
 // o /odds/live da API-Football às vezes vem parcial (uma leitura sem parte dos jogos, ~60 s): segura as últimas odds por até este prazo
 const ODDS_GAP_MS = 120_000;
 const SOURCE_LOCKS = ["Mercado suspenso nas casas", "Mercado travado na fonte", "Odds desatualizadas na fonte"];
@@ -205,7 +207,7 @@ Deno.serve(async (req) => {
   // full do cron roda em segundo plano: a chamada do pg_net fecha na hora e não segura o ao vivo e o goal-guard (~2 min a cada 15)
   if (body?.mode === "basket") return runBasket(sb);
   if (body?.mode === "basket_live") return runBasketLive(sb);
-  if (body?.mode !== "live" && !Array.isArray(body?.leagues) && req.headers.get("x-cron-secret")) {
+  if (body?.mode !== "live" && body?.mode !== "rotate" && !Array.isArray(body?.leagues) && req.headers.get("x-cron-secret")) {
     EdgeRuntime.waitUntil(run(req, sb, body).catch((e) => console.error("sync-odds full", e)));
     return json({ modo: "full", segundo_plano: true }, 202);
   }
@@ -217,7 +219,8 @@ async function run(req: Request, sb: Admin, body: { mode?: string; leagues?: unk
   let feed;
   try { feed = getProvider(); } catch (e) { return json({ error: (e as Error).message }); }
   const mode = body?.mode === "live" ? "live" : "full";
-  const only: string[] | null = mode === "full" && Array.isArray(body?.leagues) ? body.leagues.map(String) : null;
+  const rotate = body?.mode === "rotate";
+  let only: string[] | null = mode === "full" && Array.isArray(body?.leagues) ? body.leagues.map(String) : rotate ? [] : null;
   // jogos de fontes antigas saem do catálogo e são liquidados pelo mesmo jogo da fonte atual
   if (feed.prefix && !only) await sb.rpc("sync_orphan_matches", { p_prefix: feed.prefix });
 
@@ -361,20 +364,33 @@ async function run(req: Request, sb: Admin, body: { mode?: string; leagues?: unk
     return json({ modo: mode, pulado: "cota diária da API reservada para o ao vivo", creditos_restantes: rem.value, errors });
   }
 
-  // além da lista fixa, todas as ligas que têm odds na fonte
-  if (mode === "full" && !only && feed.discover) {
-    try { sports = [...new Set([...sports, ...(await feed.discover())])]; } catch (e) { errors.push(`ligas extras: ${(e as Error).message}`); }
-  }
-
-  // ligas sem jogo nas próximas 6 h só na rodada do começo de cada hora; as com jogo perto, em toda rodada (15 min)
-  // sábado e domingo (horário de Brasília): varredura completa só nas horas pares, pra sobrar cota pro ao vivo
-  const br = new Date(Date.now() - 3 * 3600_000);
-  const weekendOddHour = [0, 6].includes(br.getUTCDay()) && br.getUTCHours() % 2 === 1;
-  if (mode === "full" && !only && (new Date().getUTCMinutes() >= 10 || weekendOddHour)) {
+  const nearLeagues = async () => {
     const { data: soon } = await sb.from("matches").select("external_id").eq("status", "open").not("external_id", "is", null)
       .gte("starts_at", new Date().toISOString()).lt("starts_at", new Date(Date.now() + NEAR_MS).toISOString());
-    const near = new Set((soon ?? []).map((m) => sportOf(m.external_id)));
+    return new Set((soon ?? []).map((m) => sportOf(m.external_id)));
+  };
+
+  // ligas com jogo nas próximas 6 h: toda rodada do cron de 15 min
+  if (mode === "full" && !only) {
+    const near = await nearLeagues();
     sports = sports.filter((s) => near.has(s));
+  }
+
+  // as demais (lista fixa + todas as ligas com odds na fonte): ROTATE ligas por minuto, ~1 volta por hora
+  // sábado e domingo (horário de Brasília): rodízio só nas horas pares, pra sobrar cota pro ao vivo
+  if (rotate) {
+    const br = new Date(Date.now() - 3 * 3600_000);
+    if ([0, 6].includes(br.getUTCDay()) && br.getUTCHours() % 2 === 1) return json({ modo: "rotate", pulado: "fim de semana, hora ímpar" });
+    let all = (Deno.env.get("ODDS_SPORTS") || feed.defaultSports).split(",").map((s) => s.trim()).filter(Boolean);
+    if (feed.discover) {
+      try { all = [...new Set([...all, ...(await feed.discover())])]; } catch (e) { errors.push(`ligas extras: ${(e as Error).message}`); }
+    }
+    const near = await nearLeagues();
+    all = all.filter((s) => !near.has(s));
+    const { data: cur } = await sb.from("settings").select("value").eq("key", "feed_rotate").maybeSingle();
+    const start = all.length ? (Number(cur?.value) || 0) % all.length : 0;
+    only = sports = [...all, ...all].slice(start, start + Math.min(ROTATE, all.length));
+    await sb.from("settings").upsert({ key: "feed_rotate", value: start + sports.length, label: "Posição do rodízio de ligas da API de odds — não editar", updated_at: new Date().toISOString() });
   }
 
   // 1) jogos e odds; com muitas ligas, cada grupo roda numa execução separada da função
@@ -385,7 +401,7 @@ async function run(req: Request, sb: Admin, body: { mode?: string; leagues?: unk
     const headers: Record<string, string> = { "Content-Type": "application/json" };
     for (const h of ["x-cron-secret", "authorization", "apikey"]) { const v = req.headers.get(h); if (v) headers[h] = v; }
     const groups = Array.from({ length: Math.ceil(sports.length / GROUP) }, (_, i) => sports.slice(i * GROUP, (i + 1) * GROUP));
-    // 4 grupos por vez; o get() espera quando o limite por minuto da API está perto
+    // 2 grupos por vez (4 juntos estouravam o limite de recursos, 546); o get() espera quando o limite por minuto da API está perto
     const runGroup = async (leagues: string[]) => {
       try {
         const r = await fetch(url, { method: "POST", headers, body: JSON.stringify({ mode: "full", leagues }) });
@@ -398,7 +414,7 @@ async function run(req: Request, sb: Admin, body: { mode?: string; leagues?: unk
         errors.push(`ligas ${leagues.join(",")}: ${(e as Error).message}`);
       }
     };
-    for (let i = 0; i < groups.length; i += 4) await Promise.all(groups.slice(i, i + 4).map(runGroup));
+    for (let i = 0; i < groups.length; i += 2) await Promise.all(groups.slice(i, i + 2).map(runGroup));
   }
   const statCand = new Map<string, MatchRef[]>();
   const syncLeague = async (sport: string) => {
