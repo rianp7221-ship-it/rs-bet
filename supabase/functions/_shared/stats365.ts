@@ -8,7 +8,8 @@ type C365 = { id: number; name: string };
 type G365 = { id: number; competitionId: number; startTime: string; statusGroup: number; homeCompetitor: C365; awayCompetitor: C365 };
 type S365 = { id: number; competitorId: number; value: string };
 export type Stats = { corners: { home: number; away: number } | null; cards: { home: number; away: number } | null;
-  shots: { home: number; away: number } | null; sot: { home: number; away: number } | null };
+  shots: { home: number; away: number } | null; sot: { home: number; away: number } | null;
+  fouls: { home: number; away: number } | null; throwins: { home: number; away: number } | null };
 export type MatchRef = { home: string; away: string; starts_at: string; ext365_id?: number | null };
 
 const dmy = (t: number) => { const d = new Date(t); return `${String(d.getUTCDate()).padStart(2, "0")}/${String(d.getUTCMonth() + 1).padStart(2, "0")}/${d.getUTCFullYear()}`; };
@@ -45,6 +46,8 @@ function parse(j: { statistics?: S365[] } | null, h: number, a: number): Stats {
     corners,
     cards: corners && yellow && { home: yellow.home + (red?.home ?? 0), away: yellow.away + (red?.away ?? 0) },
     shots, sot: shots && pair(4),
+    // 12 = faltas cometidas, 15 = laterais cobrados (37 = faltas sofridas, não usar)
+    fouls: real(pair(12)), throwins: real(pair(15)),
   };
 }
 async function load(m: MatchRef, id: number, live = false): Promise<{ id: number; stats: Stats } | null> {
@@ -104,4 +107,27 @@ export async function result365(m: MatchRef): Promise<Result365 | null> {
   const ht = half ? { home: half.homeCompetitorScore!, away: half.awayCompetitorScore! } : null;
   const flip = (p: Pair | null) => (p && !straight ? { home: p.away, away: p.home } : p);
   return { id: g.id, done, void: isVoid, home: straight ? h : a, away: straight ? a : h, ht: flip(ht) };
+}
+
+export type TeamForm = { team_id: number; name: string; n: number; fouls_for: number | null; fouls_against: number | null; throw_for: number | null; throw_against: number | null };
+// médias de faltas e laterais do time nos últimos 8 jogos encerrados com o dado no 365Scores (a favor e contra)
+export async function teamForm365(id: number, name: string): Promise<TeamForm> {
+  const j = await get(`${BASE}/games/results/?${QS}&competitors=${id}`);
+  const last = ((j?.games ?? []) as G365[]).filter((x) => x.statusGroup === 4)
+    .sort((x, y) => Date.parse(y.startTime) - Date.parse(x.startTime)).slice(0, 8);
+  const st = await Promise.all(last.map((x) => get(`${BASE}/game/stats/?${QS}&games=${x.id}`)
+    .then((r) => { const mine = x.homeCompetitor.id === id; const p = parse(r, x.homeCompetitor.id, x.awayCompetitor.id);
+      const flip = (q: Pair | null) => (q ? (mine ? q : { home: q.away, away: q.home }) : null);
+      return { fouls: flip(p.fouls), throwins: flip(p.throwins) }; }).catch(() => null)));
+  const f = st.filter((x) => x?.fouls).map((x) => x!.fouls!), t = st.filter((x) => x?.throwins).map((x) => x!.throwins!);
+  const avg = (a: Pair[], k: "home" | "away") => (a.length >= 4 ? a.reduce((s, x) => s + x[k], 0) / a.length : null);
+  return { team_id: id, name, n: Math.min(f.length, t.length), fouls_for: avg(f, "home"), fouls_against: avg(f, "away"),
+    throw_for: avg(t, "home"), throw_against: avg(t, "away") };
+}
+// times do jogo no 365Scores (casa, fora = ordem do nosso jogo)
+export async function teams365(m: MatchRef): Promise<{ home: C365; away: C365 } | null> {
+  const g = await find(m);
+  if (!g) return null;
+  const s = side(m, g);
+  return s === null ? null : s ? { home: g.homeCompetitor, away: g.awayCompetitor } : { home: g.awayCompetitor, away: g.homeCompetitor };
 }

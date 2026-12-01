@@ -30,7 +30,7 @@
   };
   const coKeys = (m) => Object.keys(m?.markets || {}).filter((k) => /^co\d+$/.test(k)).sort((a, b) => a.slice(2) - b.slice(2));
   const coLine = (k) => (Number(k.slice(2)) / 10).toLocaleString("pt-BR");
-  const PX = { hto: "Gols 1º Tempo", gh: "Gols Casa", ga: "Gols Fora", ch: "Escanteios Casa", ca: "Escanteios Fora", kh: "Cartões Casa", ka: "Cartões Fora", sh: "Chutes Casa", sa: "Chutes Fora" };
+  const PX = { hto: "Gols 1º Tempo", gh: "Gols Casa", ga: "Gols Fora", ch: "Escanteios Casa", ca: "Escanteios Fora", kh: "Cartões Casa", ka: "Cartões Fora", sh: "Chutes Casa", sa: "Chutes Fora", fo: "Faltas", th: "Laterais" };
   const pxKeys = (m, p) => Object.keys(m?.markets || {}).filter((k) => k.startsWith(p) && /^\d+$/.test(k.slice(p.length))).sort((a, b) => a.slice(p.length) - b.slice(p.length));
   const pxLine = (k) => (Number(k.replace(/^[a-z]+/, "")) / 10).toLocaleString("pt-BR");
   const pxRows = (p) => (m) => pxKeys(m, p).map((k) => [[k, "over", mkDef(k)[1].over], [k, "under", mkDef(k)[1].under]]);
@@ -47,7 +47,9 @@
     : PX[k.replace(/\d+$/, "")] && /\d$/.test(k) ? [`${PX[k.replace(/\d+$/, "")]} ${pxLine(k)}`, { over: `Mais de ${pxLine(k)}`, under: `Menos de ${pxLine(k)}` }]
     : /^[st]\d+$/.test(k) ? [`${k[0] === "s" ? "Chutes" : "Chutes no Gol"} ${kLine(k)}`, { over: `Mais de ${kLine(k)}`, under: `Menos de ${kLine(k)}` }] : [k, {}]);
   const stKeys = (m, p) => Object.keys(m?.markets || {}).filter((k) => k[0] === p && /^[st]\d+$/.test(k)).sort((a, b) => a.slice(1) - b.slice(1));
-  const oddRaw = (m, mk, pick) => mk === "bb" ? bbOdd(m, pick) : Number(mk === "1x2" ? m?.["odd_" + pick] : m?.markets?.[mk]?.[pick]) || 0;
+  // Faltas/Laterais (odd do modelo do site): só antes do jogo
+  const preOnly = (m, mk) => /^(fo|th)\d/.test(mk) && new Date(m?.starts_at) <= Date.now();
+  const oddRaw = (m, mk, pick) => mk === "bb" ? bbOdd(m, pick) : preOnly(m, mk) ? 0 : Number(mk === "1x2" ? m?.["odd_" + pick] : m?.markets?.[mk]?.[pick]) || 0;
   // odd turbinada do dia (boost_today): só no palpite escolhido, dentro do prazo e antes do jogo
   let boost = null;
   // mercado próprio "boost": mesma vitória do 1x2, com a odd turbinada e sem cash out; o 1x2 normal continua igual
@@ -395,7 +397,7 @@
     </div>`;
 
   // tela do jogo: mercados em blocos que abrem e fecham, separados por abas
-  const MV_TABS = { all: "Todos", main: "Principais", points: "Pontos", goals: "Gols", corners: "Escanteios", cards: "Cartões", shots: "Chutes" };
+  const MV_TABS = { all: "Todos", main: "Principais", points: "Pontos", goals: "Gols", corners: "Escanteios", cards: "Cartões", shots: "Chutes", fouls: "Faltas", throwins: "Laterais" };
   // placar exato em 3 colunas: vitória da casa, empate, vitória do visitante
   const CS_COLS = [(h, a) => h > a, (h, a) => h === a, (h, a) => h < a];
   const csRows = (m) => {
@@ -432,6 +434,8 @@
     { key: "sh", tab: "shots", name: "Chutes Casa Mais/Menos", rows: pxRows("sh") },
     { key: "sa", tab: "shots", name: "Chutes Fora Mais/Menos", rows: pxRows("sa") },
     { key: "t1x2", tab: "shots", name: "Chutes no Gol 1X2", rows: (m) => [[["t1x2", "home", m.home], ["t1x2", "draw", "Empate"], ["t1x2", "away", m.away]]] },
+    { key: "fo", tab: "fouls", name: "Total de Faltas Mais/Menos", ca: false, rows: pxRows("fo") },
+    { key: "th", tab: "throwins", name: "Total de Laterais Mais/Menos", ca: false, rows: pxRows("th") },
     { key: "to", tab: "shots", name: "Total de Chutes no Gol Mais/Menos", rows: (m) => stKeys(m, "t").map((k) => [[k, "over", mkDef(k)[1].over], [k, "under", mkDef(k)[1].under]]) },
   ];
   const mvBtn = (m, [mk, p, label]) => {

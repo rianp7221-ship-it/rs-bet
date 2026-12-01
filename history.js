@@ -15,7 +15,7 @@
   const MNAME = { "1x2": "Resultado Final", boost: "Resultado Final · Odd turbinada", ou15: "Total de Gols", ou25: "Total de Gols", ou35: "Total de Gols", btts: "Ambas Marcam", btts1: "Ambas Marcam 1º Tempo", btts2: "Ambas Marcam 2º Tempo", ht1x2: "Resultado 1º Tempo", ou05: "Total de Gols", ou45: "Total de Gols", ou55: "Total de Gols", dc: "Chance Dupla", dnb: "Empate Anula", c1x2: "Escanteios 1X2", s1x2: "Chutes 1X2", t1x2: "Chutes no Gol 1X2", eg: "Gols Exatos", cs: "Placar Exato" };
   const mname = (mk) => MNAME[mk] || (/^ou\d{4,}$/.test(mk) ? "Total de Pontos" : /^hc[mp]\d+$/.test(mk) ? "Handicap de Pontos" : /^co\d+$/.test(mk) ? "Total de Escanteios" : /^k\d+$/.test(mk) ? "Total de Cartões" : PXN[mk.replace(/\d+$/, "")] && /\d$/.test(mk) ? PXN[mk.replace(/\d+$/, "")] : /^s\d+$/.test(mk) ? "Total de Chutes" : /^t\d+$/.test(mk) ? "Total de Chutes no Gol" : RS.esc(mk));
   const LINE = { ou05: "0,5", ou15: "1,5", ou25: "2,5", ou35: "3,5", ou45: "4,5", ou55: "5,5" };
-  const PXN = { hto: "Gols 1º Tempo", gh: "Gols Casa", ga: "Gols Fora", ch: "Escanteios Casa", ca: "Escanteios Fora", kh: "Cartões Casa", ka: "Cartões Fora", sh: "Chutes Casa", sa: "Chutes Fora" };
+  const PXN = { hto: "Gols 1º Tempo", gh: "Gols Casa", ga: "Gols Fora", ch: "Escanteios Casa", ca: "Escanteios Fora", kh: "Cartões Casa", ka: "Cartões Fora", sh: "Chutes Casa", sa: "Chutes Fora", fo: "Total de Faltas", th: "Total de Laterais" };
   let bets = [], betTab = "open", betFilter = "";
   const folded = new Set();
 
@@ -37,8 +37,8 @@
   }
   // Criar Aposta: status de cada perna com o placar/estatísticas atuais (indicativo; a liquidação oficial é no fim do jogo).
   // "won" = já garantida, "lost" = já impossível, null = em aberto. Com o jogo encerrado, avalia o resultado final.
-  const STAT = { c: "corners", k: "cards", s: "shots", t: "sot" };
-  const STAT_NAME = { corners: "Escanteios", cards: "Cartões", shots: "Chutes", sot: "Chutes no gol" };
+  const STAT = { c: "corners", k: "cards", s: "shots", t: "sot", fo: "fouls", th: "throwins" };
+  const STAT_NAME = { corners: "Escanteios", cards: "Cartões", shots: "Chutes", sot: "Chutes no gol", fouls: "Faltas", throwins: "Laterais" };
   // a API preenche o placar do intervalo já durante o 1º tempo (0 x 0 aos 5'): só vale depois do 1º tempo
   const htFinal = (m) => m.ht_home != null && m.ht_away != null && !["1H", "NS"].includes(m.period);
   function legStat(mk, m) {
@@ -48,6 +48,8 @@
       if (m.score_home == null) return null;
       return g === "gh" ? m.score_home : g === "ga" ? m.score_away : m.score_home + m.score_away;
     }
+    const fx = /^(fo|th)\d+$/.exec(mk);
+    if (fx) { const h = m[STAT[fx[1]] + "_home"], a = m[STAT[fx[1]] + "_away"]; return h == null || a == null ? null : h + a; }
     const x = /^(co|k|s|t)\d+$/.exec(mk) || /^([cst])(1x2)$/.exec(mk) || /^([cks])([ha])\d+$/.exec(mk);
     if (!x) return null;
     const f = STAT[x[1][0]], h = m[f + "_home"], a = m[f + "_away"];
@@ -79,13 +81,13 @@
     if (/^hto\d+$/.test(mk)) return ou(legStat(mk, m), ht);
     const v = legStat(mk, m);
     if (Array.isArray(v)) return done ? (res(v[0], v[1]) === pick ? "won" : "lost") : null;
-    return /^(ou|gh|ga)\d+$/.test(mk) || /^(c|k|s|t)/.test(mk) ? ou(v, false) : null;
+    return /^(ou|gh|ga|fo|th)\d+$/.test(mk) || /^(c|k|s|t)/.test(mk) ? ou(v, false) : null;
   }
   // texto curto do andamento da perna (ex.: "Escanteios 7/10")
   function legNow(mk, pick, m) {
     const v = legStat(mk, m);
     if (v == null) return "";
-    const f = /^(c|k|s|t)/.test(mk) ? STAT_NAME[STAT[mk[0]]] : "Gols";
+    const f = /^(fo|th)\d/.test(mk) ? STAT_NAME[STAT[mk.slice(0, 2)]] : /^(c|k|s|t)/.test(mk) ? STAT_NAME[STAT[mk[0]]] : "Gols";
     if (Array.isArray(v)) return `${f} ${v[0]} - ${v[1]}`;
     const need = Math.floor(Number(mk.replace(/^[a-z]+/, "")) / 10) + 1;
     return pick === "over" ? `${f} ${Math.min(v, need)}/${need}` : `${f} ${v} (máx. ${need - 1})`;
@@ -344,7 +346,7 @@
     RS.$("#sh-dl", m).onclick = () => { const a = document.createElement("a"); a.href = href; a.download = file.name; a.click(); };
   }
 
-  const BET_SEL = "*, bet_selections(match_id, market, pick, odd, status, boosted, matches(home, away, league, status, starts_at, score_home, score_away, score365_home, score365_away, minute, period, clock_secs, clock_at, ext365_id, home_logo, away_logo, ht_home, ht_away, corners_home, corners_away, cards_home, cards_away, shots_home, shots_away, sot_home, sot_away))";
+  const BET_SEL = "*, bet_selections(match_id, market, pick, odd, status, boosted, matches(home, away, league, status, starts_at, score_home, score_away, score365_home, score365_away, minute, period, clock_secs, clock_at, ext365_id, home_logo, away_logo, ht_home, ht_away, corners_home, corners_away, cards_home, cards_away, shots_home, shots_away, sot_home, sot_away, fouls_home, fouls_away, throwins_home, throwins_away))";
   async function load() {
     const u = await RS.user();
     if (!u) { box.innerHTML = `<p class="muted">Entre na sua conta para ver o histórico. <a href="login.html">Entrar</a></p>`; return; }
@@ -387,7 +389,7 @@
   async function refreshLive() {
     const ids = [...new Set(bets.filter((b) => b.status === "pending").flatMap((b) => b.bet_selections.map((s) => s.match_id)))];
     if (!ids.length) return;
-    const { data } = await sb.from("matches").select("id, status, starts_at, score_home, score_away, score365_home, score365_away, minute, period, clock_secs, clock_at, ext365_id, ht_home, ht_away, corners_home, corners_away, cards_home, cards_away, shots_home, shots_away, sot_home, sot_away").in("id", ids);
+    const { data } = await sb.from("matches").select("id, status, starts_at, score_home, score_away, score365_home, score365_away, minute, period, clock_secs, clock_at, ext365_id, ht_home, ht_away, corners_home, corners_away, cards_home, cards_away, shots_home, shots_away, sot_home, sot_away, fouls_home, fouls_away, throwins_home, throwins_away").in("id", ids);
     const byId = new Map((data || []).map((m) => [m.id, m]));
     for (const b of bets) for (const s of b.bet_selections) { const m = byId.get(s.match_id); if (m) live365(Object.assign(s.matches, m)); }
     for (const el of RS.$$("[data-st]", box)) {
