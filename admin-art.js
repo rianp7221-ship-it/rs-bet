@@ -88,8 +88,9 @@
     const d = new Date(iso), f = (o) => new Intl.DateTimeFormat("pt-BR", { timeZone: TZ, ...o }).format(d);
     const key = (x) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(x);
     const today = key(new Date()), tomorrow = key(new Date(Date.now() + 864e5));
-    const day = key(d) === today ? "HOJE" : key(d) === tomorrow ? "AMANHÃ" : f({ weekday: "long" }).replace("-feira", "").toUpperCase();
-    return { day, date: f({ day: "2-digit", month: "2-digit" }), time: f({ hour: "2-digit", minute: "2-digit" }), dayKey: key(d) };
+    // jogo de amanhã também sai "HOJE": a arte é salva hoje para postar no dia do jogo
+    const day = key(d) === today || key(d) === tomorrow ? "HOJE" : f({ weekday: "long" }).replace("-feira", "").toUpperCase();
+    return { day, isToday: key(d) === today, date: f({ day: "2-digit", month: "2-digit" }), time: f({ hour: "2-digit", minute: "2-digit" }), dayKey: key(d) };
   };
   const odd = (v) => (Number(v) > 1 ? Number(v).toFixed(2) : null);
 
@@ -275,7 +276,7 @@
 
   const caption = (m) => {
     const w = when(m.starts_at), o = [odd(m.odd_home), odd(m.odd_draw), odd(m.odd_away)];
-    return `⚽ ${m.home} x ${m.away}\n🏆 ${m.league}\n🕒 ${w.day === "HOJE" || w.day === "AMANHÃ" ? w.day[0] + w.day.slice(1).toLowerCase() : w.date}, ${w.time}`
+    return `⚽ ${m.home} x ${m.away}\n🏆 ${m.league}\n🕒 ${w.day === "HOJE" ? "Hoje" : w.date}, ${w.time}`
       + (o.every(Boolean) ? `\n📊 Casa ${o[0]} | Empate ${o[1]} | Fora ${o[2]}` : "") + `\n👉 Aposte em https://${SITE}`;
   };
 
@@ -414,7 +415,7 @@
       RS.$("#art-list").innerHTML = rows.length ? rows.map((g) => {
         const w = when(g.starts_at);
         return `<button class="art-row${sel?.id === g.id ? " active" : ""}" data-g="${g.id}">
-          <small>${esc(w.day === "HOJE" ? "" : w.date + " · ")}${w.time} · ${esc(g.league)}</small>
+          <small>${esc(w.isToday ? "" : w.date + " · ")}${w.time} · ${esc(g.league)}</small>
           <span>${g.home_logo ? `<img src="${esc(g.home_logo)}" alt="">` : ""}${esc(g.home)} x ${esc(g.away)}${g.away_logo ? `<img src="${esc(g.away_logo)}" alt="">` : ""}</span></button>`;
       }).join("") : `<p class="empty">Nenhum jogo encontrado.</p>`;
     };
