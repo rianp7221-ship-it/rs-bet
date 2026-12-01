@@ -71,7 +71,7 @@
   // ligadas por um Poisson casa/fora (_bb_stat_q). Chutes e Chutes no Gol não combinam entre si.
   const GOAL_RE = /^(1x2|dc|dnb|btts|btts1|btts2|ht1x2|eg|cs|ou\d+|hto\d+|gh\d+|ga\d+)$/, HALF_RE = /^(ht1x2|btts1|btts2|hto\d+)$/, BB_MAX = 13;
   const bbFam = (mk) => /^(c1x2|co\d+|ch\d+|ca\d+)$/.test(mk) ? "c" : /^(k\d+|kh\d+|ka\d+)$/.test(mk) ? "k"
-    : /^(s1x2|s\d+|sh\d+|sa\d+)$/.test(mk) ? "s" : /^(t1x2|t\d+)$/.test(mk) ? "t" : null;
+    : /^(s1x2|s\d+|sh\d+|sa\d+)$/.test(mk) ? "s" : /^(t1x2|t\d+)$/.test(mk) ? "t" : /^fo\d+$/.test(mk) ? "f" : /^th\d+$/.test(mk) ? "w" : null;
   const bbOk = (mk) => GOAL_RE.test(mk) || !!bbFam(mk);
   let bbMargin = 10;
   sb.rpc("bb_params").then(({ data }) => { if (data?.margin != null) bbMargin = Number(data.margin); });
@@ -104,7 +104,7 @@
     }
     return (lo + hi) / 2;
   };
-  const BB_AVG = { c: [5.3, 4.4], k: [2.1, 2.4], s: [13, 10.5], t: [4.6, 3.7] };
+  const BB_AVG = { c: [5.3, 4.4], k: [2.1, 2.4], s: [13, 10.5], t: [4.6, 3.7], f: [4.6, 3.7], w: [4.6, 3.7] };
   function bbStatQ(f, legs) {
     if (legs.length === 1) return legs[0][2];
     const sc = legs.map(([mk]) => /1x2$/.test(mk) ? "x" : /^(ch|kh|sh)/.test(mk) ? "h" : /^(ca|ka|sa)/.test(mk) ? "a" : "t");
@@ -147,7 +147,7 @@
     const legs = String(pick).split("|").map((l) => l.split(":"));
     if (!bbReady(m) || legs.length < 2 || legs.length > BB_MAX || new Set(legs.map((l) => l[0])).size !== legs.length) return 0;
     let prod = 1, pst = 1, half = false;
-    const goal = [], st = { c: [], k: [], s: [], t: [] };
+    const goal = [], st = { c: [], k: [], s: [], t: [], f: [], w: [] };
     for (const [mk, p] of legs) {
       const o = bbOk(mk) ? oddOf(m, mk, p) : 0;
       if (!(o > 1)) return 0;
@@ -443,8 +443,8 @@
     { key: "sh", tab: "shots", name: "Chutes Casa Mais/Menos", rows: pxRows("sh") },
     { key: "sa", tab: "shots", name: "Chutes Fora Mais/Menos", rows: pxRows("sa") },
     { key: "t1x2", tab: "shots", name: "Chutes no Gol 1X2", rows: (m) => [[["t1x2", "home", m.home], ["t1x2", "draw", "Empate"], ["t1x2", "away", m.away]]] },
-    { key: "fo", tab: "fouls", name: "Total de Faltas Mais/Menos", ca: false, rows: pxRows("fo") },
-    { key: "th", tab: "throwins", name: "Total de Laterais Mais/Menos", ca: false, rows: pxRows("th") },
+    { key: "fo", tab: "fouls", name: "Total de Faltas Mais/Menos", rows: pxRows("fo") },
+    { key: "th", tab: "throwins", name: "Total de Laterais Mais/Menos", rows: pxRows("th") },
     { key: "to", tab: "shots", name: "Total de Chutes no Gol Mais/Menos", rows: (m) => stKeys(m, "t").map((k) => [[k, "over", mkDef(k)[1].over], [k, "under", mkDef(k)[1].under]]) },
   ];
   const mvBtn = (m, [mk, p, label]) => {
