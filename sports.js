@@ -197,8 +197,8 @@
     "Championship Inglaterra", "2. Bundesliga Alemanha", "3. Liga Alemanha", "Eredivisie Holanda", "Eerste Divisie Holanda",
     "Liga MX México", "MLS EUA", "USL Championship EUA", "Saudi Pro League", "Süper Lig Turquia",
     "Super League Suíça", "Pro League Bélgica", "Premiership Escócia", "Allsvenskan Suécia", "Eliteserien Noruega",
-    "Superliga Dinamarca", "HNL Croácia", "NBA", "EuroLeague"];
-  // id da liga na API-Football (basquete: caminho da API-Basketball): logo no bucket logos, pra liga principal aparecer mesmo sem jogo
+    "Superliga Dinamarca", "HNL Croácia"];
+  // id da liga na API-Football: logo no bucket logos, pra liga principal aparecer mesmo sem jogo
   const TOP_ID = {
     "UEFA Nations League": 5, "Brazil Série A": 71, "Brazil Série B": 72, "Copa do Brasil": 73, "CONMEBOL Libertadores": 13, "CONMEBOL Sudamericana": 11,
     "UEFA Champions League": 2, "Premier League": 39, "La Liga": 140, "Serie A - Italy": 135, Bundesliga: 78, "Ligue 1": 61,
@@ -207,12 +207,12 @@
     "3. Liga Alemanha": 80, "Eredivisie Holanda": 88, "Eerste Divisie Holanda": 89, "Liga MX México": 262, "MLS EUA": 253,
     "USL Championship EUA": 255, "Saudi Pro League": 307, "Süper Lig Turquia": 203, "Super League Suíça": 207,
     "Pro League Bélgica": 144, "Premiership Escócia": 179, "Allsvenskan Suécia": 113, "Eliteserien Noruega": 103,
-    "Superliga Dinamarca": 119, "HNL Croácia": 210, NBA: "basketball/leagues/12", EuroLeague: "basketball/leagues/120" };
+    "Superliga Dinamarca": 119, "HNL Croácia": 210 };
   // card grande: só jogos de campeonatos grandes, os mais importantes primeiro
   const BIG = ["CONMEBOL Libertadores", "UEFA Champions League", "Brazil Série A", "Copa do Brasil", "Premier League", "EPL",
     "La Liga", "La Liga - Spain", "Serie A - Italy", "Bundesliga", "Ligue 1", "CONMEBOL Sudamericana", "UEFA Europa League",
     "Liga Profesional Argentina", "Primeira Liga Portugal", "UEFA Nations League", "Copa del Rey", "FA Cup Inglaterra",
-    "UEFA Conference League", "Saudi Pro League", "MLS EUA", "NBA", "EuroLeague"];
+    "UEFA Conference League", "Saudi Pro League", "MLS EUA"];
   const BIG_RE = /world cup|copa do mundo|mundial de clubes|eliminat|qualif|copa am[eé]rica|euro 20\d\d|recopa|supercopa do brasil/i;
   const bigRank = (l) => { const i = BIG.indexOf(l); return i >= 0 ? i : BIG_RE.test(l) ? 0 : -1; };
   // times famosos (nome sem acento, minúsculo): 3 = gigantes e seleções top, 2 = grandes
@@ -314,7 +314,7 @@
   }
   async function load() {
     // lista sem os mercados extras (pesados): eles vêm só do jogo aberto e dos jogos no bilhete
-    const { data, error } = await sb.from("matches").select(LIST_COLS).in("status", ["open", "live"]).order("starts_at");
+    const { data, error } = await sb.from("matches").select(LIST_COLS).in("status", ["open", "live"]).neq("sport", "Basquete").order("starts_at");
     if (error) { list.innerHTML = `<p class="empty">Erro ao carregar jogos.</p>`; return; }
     const old = new Map(matches.map((m) => [m.id, m]));
     matches = data.map(live365).map((r) => (old.get(r.id)?.markets ? { ...r, markets: old.get(r.id).markets } : r));
@@ -922,7 +922,7 @@
   const sportsOpen = () => !document.getElementById("sports")?.classList.contains("hidden");
   const needFeed = () => sportsOpen() || slip.size > 0;
   async function pollLive() {
-    const { data, error } = await sb.from("matches").select(LIST_COLS).eq("status", "live");
+    const { data, error } = await sb.from("matches").select(LIST_COLS).eq("status", "live").neq("sport", "Basquete");
     if (error || !data) return;
     const ids = new Set(data.map((r) => r.id)), hits = [];
     for (const row of data.map(live365)) {
