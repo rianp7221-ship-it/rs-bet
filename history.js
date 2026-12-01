@@ -30,6 +30,7 @@
     if (/^k\d+$/.test(mk)) return `${s.pick === "over" ? "Mais" : "Menos"} de ${(Number(mk.slice(1)) / 10).toLocaleString("pt-BR")} cartões`;
     if (/^(hto|gh|ga|ch|ca|kh|ka|sh|sa)\d+$/.test(mk)) return `${s.pick === "over" ? "Mais" : "Menos"} de ${(Number(mk.replace(/^[a-z]+/, "")) / 10).toLocaleString("pt-BR")}`;
     if (/^[st]\d+$/.test(mk)) return `${s.pick === "over" ? "Mais" : "Menos"} de ${(Number(mk.slice(1)) / 10).toLocaleString("pt-BR")} ${mk[0] === "s" ? "chutes" : "chutes no gol"}`;
+    if (/^(fo|th)\d+$/.test(mk)) return `${s.pick === "over" ? "Mais" : "Menos"} de ${(Number(mk.slice(2)) / 10).toLocaleString("pt-BR")} ${mk[0] === "f" ? "faltas" : "laterais"}`;
     if (/^co\d+$/.test(mk)) return `${s.pick === "over" ? "Mais" : "Menos"} de ${(Number(mk.slice(2)) / 10).toLocaleString("pt-BR")} escanteios`;
     if (/^btts[12]?$/.test(mk)) return s.pick === "yes" ? "Sim" : "Não";
     if (mk === "dc") return { "1x": `${home} ou Empate`, x2: `Empate ou ${away}`, "12": `${home} ou ${away}` }[s.pick] || s.pick;
