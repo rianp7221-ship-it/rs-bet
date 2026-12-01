@@ -12,7 +12,7 @@ const lname = (l) => LEAGUE_PT[l] || l;
 const TOP = ["Brazil Série A", "Brazil Série B", "Copa do Brasil", "CONMEBOL Libertadores", "CONMEBOL Sudamericana",
   "UEFA Champions League", "Premier League", "EPL", "La Liga", "La Liga - Spain", "Serie A - Italy", "Bundesliga", "Ligue 1", "UEFA Europa League",
   "UEFA Conference League", "UEFA Nations League", "Primeira Liga Portugal", "Liga Profesional Argentina", "Copa del Rey", "FA Cup Inglaterra",
-  "Championship Inglaterra", "2. Bundesliga Alemanha", "Eredivisie Holanda", "Liga MX México", "MLS EUA", "Saudi Pro League", "Süper Lig Turquia", "NBA", "EuroLeague"];
+  "Championship Inglaterra", "2. Bundesliga Alemanha", "Eredivisie Holanda", "Liga MX México", "MLS EUA", "Saudi Pro League", "Süper Lig Turquia"];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const slug = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const gameSlug = (m) => `${slug(m.home)}-x-${slug(m.away)}-${m.id}`;
@@ -26,7 +26,7 @@ async function q(path) {
   return r.json();
 }
 // jogos abertos/ao vivo que ainda fazem sentido (ignora "abertos" que começaram há mais de 4h)
-const upcoming = (cols = COLS) => q(`matches?select=${cols}&status=in.(open,live)&starts_at=gte.${new Date(Date.now() - 4 * 3600e3).toISOString()}&order=starts_at&limit=2000`);
+const upcoming = (cols = COLS) => q(`matches?select=${cols}&status=in.(open,live)&sport=neq.Basquete&starts_at=gte.${new Date(Date.now() - 4 * 3600e3).toISOString()}&order=starts_at&limit=2000`);
 const rpc = async (fn) => {
   const r = await fetch(`${SB}/rpc/${fn}`, { method: "POST", headers: { apikey: KEY, Authorization: `Bearer ${KEY}`, "Content-Type": "application/json" }, body: "{}" });
   return r.ok ? r.json() : null;
@@ -222,7 +222,7 @@ async function tipsPage(base, s) {
     // jogos das ligas mais fortes primeiro
     games = ls.flatMap(([, l]) => l.games);
     h1 = `Palpites de ${label} (${day(d + "T12:00:00-03:00")})`;
-    title = `Palpites de ${label}: futebol e basquete, ${day(d + "T12:00:00-03:00")} | Real Sports`;
+    title = `Palpites de ${label}: futebol, ${day(d + "T12:00:00-03:00")} | Real Sports`;
     desc = `Palpites de ${label} com as probabilidades de cada resultado: ${games.slice(0, 3).map((m) => `${m.home} x ${m.away}`).join(", ")} e mais ${Math.max(games.length - 3, 0)} jogos.`;
     canon = `${base}/palpites${s ? "/amanha" : ""}`;
     sub = `<div class="lg">${s ? `<a href="/palpites">Palpites de hoje</a>` : `<a href="/palpites/amanha">Palpites de amanhã</a>`}${ls.slice(0, 15).map(([k, l]) => `<a href="/palpites/${k}">${esc(l.name)}</a>`).join("")}</div>`;
@@ -273,10 +273,10 @@ const teamsPage = (base) => page({ title: "Palpites por time: Brasileirão e Eur
 
 async function indexPage(base) {
   const ls = leagues(await upcoming());
-  const body = `<h1>Jogos de hoje e próximos: odds e apostas</h1><p class="muted">Futebol, basquete e mais, com odds atualizadas. <a href="/palpites">Ver palpites de hoje</a> · <a href="/times">Palpites por time</a></p>
+  const body = `<h1>Jogos de hoje e próximos: odds e apostas</h1><p class="muted">Futebol do Brasil e do mundo, com odds atualizadas. <a href="/palpites">Ver palpites de hoje</a> · <a href="/times">Palpites por time</a></p>
 <div class="lg">${ls.map(([k, l]) => `<a href="/apostas/${k}">${esc(l.name)} (${l.games.length})</a>`).join("")}</div>
 ${ls.slice(0, 12).map(([k, l]) => `<h2><a href="/apostas/${k}" style="color:inherit">${esc(l.name)}</a></h2>${l.games.slice(0, 6).map(gameCard).join("")}`).join("")}`;
-  return page({ title: "Jogos de hoje: odds e apostas esportivas | Real Sports", desc: "Veja os jogos de hoje e dos próximos dias com as odds da Real Sports: Brasileirão, Champions, NBA e muito mais.", canon: `${base}/jogos`, body });
+  return page({ title: "Jogos de hoje: odds e apostas esportivas | Real Sports", desc: "Veja os jogos de hoje e dos próximos dias com as odds da Real Sports: Brasileirão, Champions, Libertadores e muito mais.", canon: `${base}/jogos`, body });
 }
 
 async function sitemap(base) {

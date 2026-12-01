@@ -269,7 +269,7 @@
   function search() {
     if (!window.RSsports) { location.href = "index.html#sports"; return; }
     const m = RS.modal(`<h3>Buscar</h3><p class="muted">Time ou campeonato</p>
-      <input class="input" id="q" placeholder="Ex.: Flamengo, NBA" autocomplete="off"><button class="btn btn-primary w-full" id="q-go">Buscar</button>`);
+      <input class="input" id="q" placeholder="Ex.: Flamengo, Palmeiras" autocomplete="off"><button class="btn btn-primary w-full" id="q-go">Buscar</button>`);
     const go = () => { window.RSsports.search(RS.$("#q", m).value); m.remove(); };
     RS.$("#q-go", m).onclick = go;
     RS.$("#q", m).onkeydown = (e) => { if (e.key === "Enter") go(); };
