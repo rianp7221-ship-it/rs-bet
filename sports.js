@@ -47,6 +47,15 @@
     : PX[k.replace(/\d+$/, "")] && /\d$/.test(k) ? [`${PX[k.replace(/\d+$/, "")]} ${pxLine(k)}`, { over: `Mais de ${pxLine(k)}`, under: `Menos de ${pxLine(k)}` }]
     : /^[st]\d+$/.test(k) ? [`${k[0] === "s" ? "Chutes" : "Chutes no Gol"} ${kLine(k)}`, { over: `Mais de ${kLine(k)}`, under: `Menos de ${kLine(k)}` }] : [k, {}]);
   const stKeys = (m, p) => Object.keys(m?.markets || {}).filter((k) => k[0] === p && /^[st]\d+$/.test(k)).sort((a, b) => a.slice(1) - b.slice(1));
+  // abas de mercados: setas e degradê nas pontas quando há mais abas para o lado
+  const tabArrows = (tb) => {
+    if (!tb) return;
+    const w = tb.parentElement, x = tb.scrollLeft, max = tb.scrollWidth - tb.clientWidth;
+    w.classList.toggle("has-l", x > 4);
+    w.classList.toggle("has-r", x < max - 4);
+  };
+  document.addEventListener("scroll", (e) => { if (e.target.classList?.contains("mv-tabs")) tabArrows(e.target); }, true);
+  addEventListener("resize", () => tabArrows(document.querySelector(".mv-tabs")));
   // Faltas/Laterais (odd do modelo do site): só antes do jogo
   const preOnly = (m, mk) => /^(fo|th)\d/.test(mk) && new Date(m?.starts_at) <= Date.now();
   const oddRaw = (m, mk, pick) => mk === "bb" ? bbOdd(m, pick) : preOnly(m, mk) ? 0 : Number(mk === "1x2" ? m?.["odd_" + pick] : m?.markets?.[mk]?.[pick]) || 0;
@@ -466,7 +475,7 @@
     RS.morph(el, `<div class="mv-head"><button class="mv-back" data-mvclose aria-label="Voltar">←</button><small>${lico(m.league)} ${RS.esc(lname(m.league))}</small></div>
       <div class="mv-match"><div class="mv-date">${top}</div>
         <div class="mv-teams"><span>${crest(m, "home")}${RS.esc(m.home)}</span>${sc}<span>${RS.esc(m.away)}${crest(m, "away")}</span></div></div>
-      <div class="mv-bar"><div class="mv-tabs">${tabs.map(([k, l]) => `<button class="${mvTab === k ? "on" : ""}" data-mvtab="${k}">${l}</button>`).join("")}</div>
+      <div class="mv-bar"><div class="mv-tw"><button class="mv-arr l" data-mvscroll="-1" aria-label="Mercados anteriores"></button><div class="mv-tabs">${tabs.map(([k, l]) => `<button class="${mvTab === k ? "on" : ""}" data-mvtab="${k}">${l}</button>`).join("")}</div><button class="mv-arr r" data-mvscroll="1" aria-label="Mais mercados"></button></div>
         <button class="mv-all" data-mvall title="${allClosed ? "Abrir todos" : "Fechar todos"}">${allClosed ? "⇕" : "⇳"}</button>
         ${canBB ? `<button class="bb-toggle ${bb ? "on" : ""}" data-bb="${m.id}" aria-pressed="${bb}">CRIAR<br>APOSTA</button>` : ""}</div>
       ${bb ? `<p class="mv-hint">Escolha de 2 a ${BB_MAX} mercados deste jogo para combinar numa aposta só.</p>` : ""}
@@ -475,6 +484,7 @@
         <div class="mv-acc-b">${g.html.map((r) => `<div class="odds">${r}</div>`).join("")}</div></div>`).join("")
         || `<p class="empty">Nenhum mercado disponível nesta aba.</p>`}</div>`);
     el.querySelector(".mv-body").scrollTop = keep;
+    tabArrows(el.querySelector(".mv-tabs"));
   }
 
   const FEAT_IMG = { futebol: 8, basquete: 3, tenis: 2, volei: 1 };
@@ -863,8 +873,10 @@
     const mo = t.closest("[data-more]");
     if (mo) { mvId = Number(mo.dataset.more); mvTab = "all"; render(); loadMarkets([mvId]); return; }
     if (t.closest("[data-mvclose]")) { mvId = null; render(); return; }
+    const ms = t.closest("[data-mvscroll]");
+    if (ms) { const tb = ms.parentElement.querySelector(".mv-tabs"); tb.scrollBy({ left: Number(ms.dataset.mvscroll) * tb.clientWidth * 0.7, behavior: "smooth" }); return; }
     const mt = t.closest("[data-mvtab]");
-    if (mt) { mvTab = mt.dataset.mvtab; render(); return; }
+    if (mt) { mvTab = mt.dataset.mvtab; render(); document.querySelector(`.mv-tabs [data-mvtab="${mvTab}"]`)?.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" }); return; }
     const ma = t.closest("[data-mvacc]");
     if (ma) { const k = ma.dataset.mvacc; if (mvClosed.has(k)) mvClosed.delete(k); else mvClosed.add(k); render(); return; }
     if (t.closest("[data-mvall]")) {
