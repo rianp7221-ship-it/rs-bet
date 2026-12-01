@@ -7,7 +7,7 @@ import { adminClient, cors, json } from "../_shared/auth.ts";
 import { getProvider, type Markets } from "../_shared/providers.ts";
 import { BK_EXT, bkDone, bkLeague, bkLeagueLogo, bkLines, bkList, bkScore, bkTeamLogo, bkVoid, type List365 } from "../_shared/basket.ts";
 import { adjustMarkets, adjustOdds, capMarkets, capOdds, overCap, type Adjust } from "../_shared/adjust.ts";
-import { coverage365, type MatchRef, result365, stats365 } from "../_shared/stats365.ts";
+import { coverage365, type MatchRef, result365, stats365, teamForm365, teams365, type TeamForm } from "../_shared/stats365.ts";
 
 type Odds = { home: number | null; draw?: number | null; away: number | null };
 // margem da casa: tira a margem do mercado (probabilidade justa) e aplica a margem configurada
@@ -35,8 +35,12 @@ async function saveStats(sb: any, feed: { corners?: (id: string) => Promise<Feed
   // sem as finais: apaga as parciais do ao vivo, para nada ser liquidado com número velho
   await sb.from("matches").update({ ...(r ? { ext365_id: r.id } : {}), corners_home: corners?.home ?? null, corners_away: corners?.away ?? null,
     cards_home: cards?.home ?? null, cards_away: cards?.away ?? null, shots_home: shots?.home ?? null, shots_away: shots?.away ?? null,
-    sot_home: sot?.home ?? null, sot_away: sot?.away ?? null }).eq("id", m.id);
-  return !!(corners && cards && shots && sot);
+    sot_home: sot?.home ?? null, sot_away: sot?.away ?? null, fouls_home: r?.stats.fouls?.home ?? null, fouls_away: r?.stats.fouls?.away ?? null,
+    throwins_home: r?.stats.throwins?.home ?? null, throwins_away: r?.stats.throwins?.away ?? null }).eq("id", m.id);
+  // faltas/laterais só no 365Scores: falta o dado e há aposta nelas => espera também
+  const ft = !!(r?.stats.fouls && r?.stats.throwins) || !(await sb.from("bet_selections").select("id").eq("match_id", m.id).eq("status", "pending")
+    .or("market.like.fo%,market.like.th%").limit(1)).data?.length;
+  return !!(corners && cards && shots && sot) && ft;
 }
 // ao vivo: escanteios/cartões/chutes parciais só para o acompanhamento das pernas do Criar Aposta (indicativo; a liquidação usa os finais).
 // Só jogos com Criar Aposta pendente que tenha perna de estatística. 365Scores (grátis) ~1x por minuto;
@@ -44,9 +48,11 @@ async function saveStats(sb: any, feed: { corners?: (id: string) => Promise<Feed
 const LIVE_STATS_365 = 6, LIVE_STATS_API = 30;
 // deno-lint-ignore no-explicit-any
 async function bbStatMatches(sb: any, ids: number[]): Promise<Set<number>> {
-  const { data } = await sb.from("bet_selections").select("match_id, pick").in("match_id", ids).eq("market", "bb").eq("status", "pending");
-  return new Set(((data ?? []) as { match_id: number; pick: string }[])
-    .filter((s) => s.pick.split("|").some((l) => STAT_RE.test(l.split(":")[0]))).map((s) => s.match_id));
+  // também Faltas/Laterais: o cashout delas ao vivo depende desses números
+  const { data } = await sb.from("bet_selections").select("match_id, market, pick").in("match_id", ids).eq("status", "pending")
+    .or("market.eq.bb,market.like.fo%,market.like.th%");
+  return new Set(((data ?? []) as { match_id: number; market: string; pick: string }[])
+    .filter((s) => s.market !== "bb" || s.pick.split("|").some((l) => STAT_RE.test(l.split(":")[0]))).map((s) => s.match_id));
 }
 // deno-lint-ignore no-explicit-any
 async function liveStats(sb: any, feed: { corners?: (id: string) => Promise<FeedStats | null> }, m: Started, fixture: string, slot: number): Promise<void> {
@@ -58,6 +64,10 @@ async function liveStats(sb: any, feed: { corners?: (id: string) => Promise<Feed
   if (st?.cards) { patch.cards_home = st.cards.home; patch.cards_away = st.cards.away; }
   if (st?.shots) { patch.shots_home = st.shots.home; patch.shots_away = st.shots.away; }
   if (st?.sot) { patch.sot_home = st.sot.home; patch.sot_away = st.sot.away; }
+  if (st?.fouls && st?.throwins) {
+    Object.assign(patch, { fouls_home: st.fouls.home, fouls_away: st.fouls.away, throwins_home: st.throwins.home, throwins_away: st.throwins.away,
+      stats365_at: new Date().toISOString() });
+  }
   if (!st?.corners && feed.corners && slot % LIVE_STATS_API === 0) {
     const c = await feed.corners(fixture).catch(() => null);
     if (c) Object.assign(patch, { corners_home: c.home, corners_away: c.away, cards_home: c.cards.home, cards_away: c.cards.away,
@@ -66,7 +76,7 @@ async function liveStats(sb: any, feed: { corners?: (id: string) => Promise<Feed
   if (Object.keys(patch).length) await sb.from("matches").update(patch).eq("id", m.id);
 }
 // mercados liquidados por escanteios, cartões ou chutes (também como perna do Criar Aposta)
-const STAT_RE = /^(c1x2|co\d+|k\d+|s(\d+|1x2)|t(\d+|1x2)|(ch|ca|kh|ka|sh|sa)\d+)$/;
+const STAT_RE = /^(c1x2|co\d+|k\d+|s(\d+|1x2)|t(\d+|1x2)|(ch|ca|kh|ka|sh|sa|fo|th)\d+)$/;
 // sem estatística e com aposta pendente que depende dela: espera até STATS_WAIT_MS do início do jogo, tentando a cada STATS_RETRY_MS
 const STATS_WAIT_MS = 4 * 3600_000, STATS_RETRY_MS = 10 * 60_000, STATS_WAIT = "Aguardando estatísticas";
 // deno-lint-ignore no-explicit-any
@@ -205,6 +215,7 @@ Deno.serve(async (req) => {
   if (sb instanceof Response) return sb;
   const body: { mode?: string; leagues?: unknown[] } | null = await req.json().catch(() => ({}));
   // full do cron roda em segundo plano: a chamada do pg_net fecha na hora e não segura o ao vivo e o goal-guard (~2 min a cada 15)
+  if (body?.mode === "model") return runModel(sb);
   if (body?.mode === "basket") return runBasket(sb);
   if (body?.mode === "basket_live") return runBasketLive(sb);
   if (body?.mode !== "live" && body?.mode !== "rotate" && !Array.isArray(body?.leagues) && req.headers.get("x-cron-secret")) {
@@ -624,4 +635,46 @@ async function runBasketLive(sb: Admin): Promise<Response> {
     }
   });
   return json({ modo: "basket_live", jogos_atualizados: updated, jogos_liquidados: settled, errors });
+}
+
+// ---------- Faltas e Laterais (cron sync-odds-model a cada 5 min) ----------
+// Nenhuma fonte tem odd desses mercados: grava a média esperada de cada time (365Scores, últimos 8 jogos) e o banco
+// monta as linhas e as odds (_model_markets, trigger a0_stat_markets). MODEL_BATCH jogos por rodada, cada um refeito a cada 12 h.
+const MODEL_BATCH = 10, MODEL_TTL_MS = 12 * 3600_000, TEAM_TTL_MS = 24 * 3600_000;
+// deno-lint-ignore no-explicit-any
+async function runModel(sb: any): Promise<Response> {
+  const now = Date.now();
+  const { data: list } = await sb.from("matches").select("id, home, away, starts_at, ext365_id, model_at")
+    .eq("status", "open").eq("sport", "Futebol").gt("starts_at", new Date(now + 10 * 60_000).toISOString())
+    .lt("starts_at", new Date(now + 48 * 3600_000).toISOString())
+    .or(`model_at.is.null,model_at.lt.${new Date(now - MODEL_TTL_MS).toISOString()}`).order("starts_at").limit(MODEL_BATCH);
+  const cache = new Map<number, TeamForm>();
+  const form = async (id: number, name: string): Promise<TeamForm> => {
+    if (cache.has(id)) return cache.get(id)!;
+    const { data } = await sb.from("team_stat365").select("*").eq("team_id", id).maybeSingle();
+    let f = data && now - Date.parse(data.updated_at) < TEAM_TTL_MS ? data as TeamForm : null;
+    if (!f) {
+      f = await teamForm365(id, name);
+      await sb.from("team_stat365").upsert({ ...f, updated_at: new Date().toISOString() });
+    }
+    cache.set(id, f);
+    return f;
+  };
+  let priced = 0;
+  const errors: string[] = [];
+  for (const m of (list ?? []) as (MatchRef & { id: number })[]) {
+    try {
+      const t = await teams365(m).catch(() => null);
+      const [h, a] = t ? await Promise.all([form(t.home.id, t.home.name), form(t.away.id, t.away.name)]) : [null, null];
+      const mean = (x?: number | null, y?: number | null) => (x != null && y != null ? Math.round(((x + y) / 2) * 100) / 100 : null);
+      const patch = { model_at: new Date().toISOString(), fo_lh: mean(h?.fouls_for, a?.fouls_against), fo_la: mean(a?.fouls_for, h?.fouls_against),
+        th_lh: mean(h?.throw_for, a?.throw_against), th_la: mean(a?.throw_for, h?.throw_against) };
+      const { error } = await sb.from("matches").update(patch).eq("id", m.id);
+      if (error) errors.push(`${m.home} x ${m.away}: ${error.message}`);
+      else if (patch.fo_lh != null || patch.th_lh != null) priced++;
+    } catch (e) {
+      errors.push(`${m.home} x ${m.away}: ${(e as Error).message}`);
+    }
+  }
+  return json({ modo: "model", jogos: (list ?? []).length, com_odds: priced, errors });
 }
