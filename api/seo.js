@@ -153,7 +153,7 @@ const gameCard = (m) => `<div class="card"><a class="t" href="/jogo/${gameSlug(m
 async function gamePage(base, s) {
   const id = Number((s.match(/-(\d+)$/) || s.match(/^(\d+)$/) || [])[1]);
   const [m] = id ? await q(`matches?select=${COLS_M}&id=eq.${id}`) : [];
-  if (!m) return null;
+  if (!m || m.sport === "Basquete") return null;
   const canon = `${base}/jogo/${gameSlug(m)}`, lg = lname(m.league), open = m.status === "open" || m.status === "live";
   const name = `${m.home} x ${m.away}`;
   const ld = { "@context": "https://schema.org", "@type": "SportsEvent", name, sport: m.sport, startDate: m.starts_at,
