@@ -1,5 +1,5 @@
 -- 104: basquete fora do site. Sem jogos novos (cron sync-odds-basket desligado), jogos abertos sem aposta pendente cancelados
--- e nenhuma aposta nova em basquete. O sync-odds-basket-live segue só para liquidar os bilhetes que já existem.
+-- e nenhuma aposta nova em basquete. O sync-odds-basket-live segue só para liquidar os bilhetes que já existem (desligado na 105).
 select cron.unschedule('sync-odds-basket') where exists (select 1 from cron.job where jobname = 'sync-odds-basket');
 
 update public.matches m set status = 'canceled'
