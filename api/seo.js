@@ -118,7 +118,7 @@ main{max-width:760px;margin:0 auto;padding:16px}h1{font-size:24px;margin:8px 0 4
 .odds a{flex:1;text-align:center;background:#fff4ee;border:1px solid #ffd2bd;border-radius:8px;padding:8px 4px;color:#1c1f26;text-decoration:none}
 .odds small{display:block;color:#6b7280;font-size:12px}.odds b{color:#ff4d00;font-size:17px}.odds a.on{background:#ff4d00;border-color:#ff4d00}.odds a.on small,.odds a.on b{color:#fff}
 #slipbar{position:fixed;left:12px;right:12px;bottom:12px;max-width:756px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px;background:#1fa055;color:#fff;border-radius:12px;padding:14px 16px;font-weight:700;text-decoration:none;box-shadow:0 8px 24px rgba(0,0,0,.25)}#slipbar[hidden]{display:none}body.has-slip{padding-bottom:80px}
-.cta{display:block;text-align:center;background:#ff4d00;color:#fff;font-weight:700;padding:14px;border-radius:10px;text-decoration:none;margin:16px 0}
+.grp{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#25d366;color:#fff;text-decoration:none;padding:12px 16px;font-size:15px}.grp span{background:#fff;color:#128c4a;font-weight:800;border-radius:999px;padding:6px 12px;white-space:nowrap}.cta{display:block;text-align:center;background:#ff4d00;color:#fff;font-weight:700;padding:14px;border-radius:10px;text-decoration:none;margin:16px 0}
 .live{color:#e11d48;font-weight:700}.lg a{display:inline-block;margin:4px 6px 4px 0;padding:6px 10px;background:#fff;border-radius:16px;color:#1c1f26;text-decoration:none;font-size:14px;box-shadow:0 1px 2px rgba(0,0,0,.08)}
 .tip{margin-top:10px;padding:10px 12px;background:#f7f8fa;border-left:4px solid #ff4d00;border-radius:8px;font-size:14px}
 .tip small{color:#6b7280}.pr{display:flex;gap:12px;flex-wrap:wrap;margin-top:4px;color:#6b7280;font-size:13px}.pr b{color:#1c1f26}
@@ -133,14 +133,14 @@ ${noindex ? '<meta name="robots" content="noindex">' : ""}<meta name="theme-colo
 <meta property="og:url" content="${esc(canon)}"><meta property="og:site_name" content="Real Sports"><meta property="og:image" content="${esc(new URL("/icons/apple-touch-icon.png", canon).href)}">
 <link rel="icon" type="image/png" href="/icons/favicon.png"><style>${CSS}</style>
 ${ld ? `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>` : ""}</head>
-<body><header><a href="/">REAL SPORTS</a><a class="bk" href="/">‹ Voltar ao site</a></header><main>${body}</main>
+<body><header><a href="/">REAL SPORTS</a><a class="bk" href="/">‹ Voltar ao site</a></header><a class="grp" href="https://chat.whatsapp.com/EpIhV1NKw41CR7v10oVyk1" target="_blank" rel="noopener"><b>Entre no grupo VIP de clientes no WhatsApp</b><span>Entrar ›</span></a><main>${body}</main>
 <a id="slipbar" href="/#sports" hidden><span id="sb-t"></span><span>Apostar ›</span></a>
 <script>(function(){var K="rs-slip",g=function(){try{return (sessionStorage.getItem(K)||"").split(",").filter(Boolean)}catch(e){return []}},id=function(c){return c.match(/^[0-9]+/)[0]};
 function paint(){var s=g(),b=document.getElementById("slipbar");document.querySelectorAll(".odds a[data-s]").forEach(function(a){a.classList.toggle("on",s.indexOf(a.dataset.s)>=0)});
 b.hidden=!s.length;document.body.classList.toggle("has-slip",!!s.length);b.href="/?b="+encodeURIComponent(s.join(","))+"#sports";document.getElementById("sb-t").textContent="Bilhete: "+s.length+(s.length>1?" jogos":" jogo")}
 document.addEventListener("click",function(e){var a=e.target.closest(".odds a[data-s]");if(!a)return;e.preventDefault();var c=a.dataset.s,s=g(),on=s.indexOf(c)>=0;
 s=s.filter(function(x){return id(x)!==id(c)});if(!on)s.push(c);try{sessionStorage.setItem(K,s.join(","))}catch(e){location.href=a.href;return}paint()});paint()})();</script>
-<footer><p><a href="/jogos">Todos os jogos</a> · <a href="/palpites">Palpites de hoje</a> · <a href="/login.html">Cadastre-se</a></p><p><b>+18</b> Jogue com responsabilidade. Apostas envolvem risco de perda financeira. Proibido para menores de 18 anos.</p></footer></body></html>`;
+<footer><p><a href="/jogos">Todos os jogos</a> · <a href="/palpites">Palpites de hoje</a> · <a href="https://chat.whatsapp.com/EpIhV1NKw41CR7v10oVyk1" target="_blank" rel="noopener">Grupo no WhatsApp</a> · <a href="/login.html">Cadastre-se</a></p><p><b>+18</b> Jogue com responsabilidade. Apostas envolvem risco de perda financeira. Proibido para menores de 18 anos.</p></footer></body></html>`;
 }
 
 const oddsRow = (m) => `<div class="odds">
