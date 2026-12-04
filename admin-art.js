@@ -334,10 +334,10 @@
       x.fillStyle = "rgba(255,255,255,.75)"; fit(x, game, tw, Math.min(28 * u, h * 0.24), 700); x.fillText(game, tx, ry + h * 0.3);
       x.fillStyle = "#fff"; fit(x, st, tw, Math.min(38 * u, h * 0.34)); x.fillText(st, tx, ry + h * 0.7);
       x.textAlign = "right"; x.fillStyle = "#ffd23f"; x.font = `900 ${44 * u}px Roboto, Arial`; x.fillText(Number(s.odd).toFixed(2), pad + bw - 90 * u, cy);
-      const ok = s.status !== "canceled", open = s.status === "pending", kx = pad + bw - 46 * u;
-      x.fillStyle = open ? "#ffb020" : ok ? "#1fbf5b" : "#8a8f98"; x.beginPath(); x.arc(kx, cy, 24 * u, 0, 7); x.fill();
+      const ok = s.status === "won", lost = s.status === "lost", open = s.status === "pending", kx = pad + bw - 46 * u;
+      x.fillStyle = open ? "#ffb020" : ok ? "#1fbf5b" : lost ? "#e5484d" : "#8a8f98"; x.beginPath(); x.arc(kx, cy, 24 * u, 0, 7); x.fill();
       x.strokeStyle = "#fff"; x.lineWidth = 6 * u; x.lineCap = "round"; x.beginPath();
-      if (open) { x.moveTo(kx, cy - 11 * u); x.lineTo(kx, cy); x.lineTo(kx + 8 * u, cy + 6 * u); } else if (ok) { x.moveTo(kx - 11 * u, cy); x.lineTo(kx - 3 * u, cy + 8 * u); x.lineTo(kx + 12 * u, cy - 9 * u); } else { x.moveTo(kx - 10 * u, cy); x.lineTo(kx + 10 * u, cy); }
+      if (open) { x.moveTo(kx, cy - 11 * u); x.lineTo(kx, cy); x.lineTo(kx + 8 * u, cy + 6 * u); } else if (ok) { x.moveTo(kx - 11 * u, cy); x.lineTo(kx - 3 * u, cy + 8 * u); x.lineTo(kx + 12 * u, cy - 9 * u); } else if (lost) { x.moveTo(kx - 9 * u, cy - 9 * u); x.lineTo(kx + 9 * u, cy + 9 * u); x.moveTo(kx + 9 * u, cy - 9 * u); x.lineTo(kx - 9 * u, cy + 9 * u); } else { x.moveTo(kx - 10 * u, cy); x.lineTo(kx + 10 * u, cy); }
       x.stroke();
     });
     if (show.length < sels.length) {
@@ -359,7 +359,7 @@
     return key;
   }
   const ticketCaption = (b) => `🟢 GREEN NA REAL SPORTS!\n💰 ${brl(b.stake)} virou ${brl(b.potential)}${b.status === "cashout" ? " no cashout" : ""}\n`
-    + (b.bet_selections || []).map((s) => `${s.status === "pending" ? "⏳" : "✅"} ${s.matches?.home} x ${s.matches?.away}: ${selText(s)} @${Number(s.odd).toFixed(2)}`).join("\n")
+    + (b.bet_selections || []).map((s) => `${s.status === "pending" ? "⏳" : s.status === "lost" ? "❌" : s.status === "won" ? "✅" : "➖"} ${s.matches?.home} x ${s.matches?.away}: ${selText(s)} @${Number(s.odd).toFixed(2)}`).join("\n")
     + `\n👉 Aposte em https://${SITE}`;
 
   // ---------- tela ----------
