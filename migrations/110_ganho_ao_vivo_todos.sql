@@ -10,7 +10,7 @@ language sql stable set search_path = public as $$
     when p_market = 'btts' then p_pick = 'yes' and m.score_home > 0 and m.score_away > 0
     when p_market = 'btts1' then (p_pick = 'yes' and m.ht_home > 0 and m.ht_away > 0)
       or (p_pick = 'no' and ht.done and not (m.ht_home > 0 and m.ht_away > 0))
-    when p_market = 'btts2' then p_pick = 'yes' and ht.done and m.score_home - m.ht_home > 0 and m.score_away - m.ht_away > 0
+    when p_market = 'btts2' then p_pick = 'yes' and (m.period = '2H' or m.period ~* '^(2º|segundo)') and m.score_home - m.ht_home > 0 and m.score_away - m.ht_away > 0
     when p_market = 'ht1x2' then ht.done and p_pick = case when m.ht_home > m.ht_away then 'home' when m.ht_home < m.ht_away then 'away' else 'draw' end
     when p_market ~ '^hto[0-9]+$' then (p_pick = 'over' or ht.done) and public._ou_outcome(p_market, p_pick, m.ht_home + m.ht_away) = 'won'
     when p_pick = 'over' then public._ou_outcome(p_market, 'over', case
