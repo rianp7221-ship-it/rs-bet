@@ -107,8 +107,17 @@
     const el = RS.$("#al-count");
     if (el) { el.hidden = !count; el.textContent = count; }
   }
-  let pend;
-  const refresh = () => { clearTimeout(pend); pend = setTimeout(() => current?.refresh?.(), 1200); };
+  // no máximo 1 atualização a cada 20 s, e nenhuma com a aba escondida (cada uma custa ~0,7 s de banco)
+  let pend, last = 0, stale = false;
+  const refresh = () => {
+    if (pend) return;
+    pend = setTimeout(() => {
+      pend = null;
+      if (document.hidden) { stale = true; return; }
+      last = Date.now(); current?.refresh?.();
+    }, Math.max(1200, last + 20000 - Date.now()));
+  };
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && stale) { stale = false; refresh(); } });
   // canal privado "admin" (Broadcast disparado por trigger, migration 089)
   // só entra quem a policy rt_read libera (um join negado derruba os outros canais da conexão)
   if (can("alerts.view") || can("finance.view") || can("users.view")) sb.channel("admin", { config: { private: true } })
