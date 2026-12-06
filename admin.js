@@ -59,7 +59,6 @@
   // ---------- módulos ----------
   const MODS = [
     { id: "dash", t: "Visão geral", ic: "grid", p: "kpi.view", run: dash },
-    { id: "alerts", t: "Alertas", ic: "live", p: "alerts.view", run: alerts },
     { id: "users", t: "Usuários", ic: "user", p: "users.view", run: (id) => window.RSmods.users(id) },
     { id: "finance", t: "Financeiro", ic: "card", p: "finance.view", run: () => window.RSmods.finance() },
     { id: "risk", t: "Risco e KYC", ic: "id", p: "kyc.view", run: () => window.RSmods.risk() },
@@ -122,9 +121,7 @@
   // só entra quem a policy rt_read libera (um join negado derruba os outros canais da conexão)
   if (can("alerts.view") || can("finance.view") || can("users.view")) sb.channel("admin", { config: { private: true } })
     .on("broadcast", { event: "alert" }, ({ payload: a }) => {
-      if (a.op === "INSERT" && can("alerts.view")) sb.from("alerts").select("message,severity").eq("id", a.alert_id).maybeSingle()
-        .then(({ data: r }) => r && RS.toast("Novo alerta: " + r.message, r.severity === "critica" ? "error" : "info"));
-      alertCount(); refresh();
+      refresh();
     })
     .on("broadcast", { event: "tx" }, refresh)
     .on("broadcast", { event: "bet" }, refresh)
@@ -141,7 +138,6 @@
         <div class="chart-card"><h3>Volume apostado e GGR</h3><div><canvas id="c-vol"></canvas></div></div>
         <div class="chart-card"><h3>Novos cadastros e bilhetes</h3><div><canvas id="c-users"></canvas></div></div>
       </div>
-      ${can("alerts.view") ? `<div class="panel"><h2>Alertas abertos</h2><div id="d-alerts"></div></div>` : ""}
       <p class="muted small">GGR = apostado − prêmios. NGR = GGR − bônus. Lucro líquido = NGR − imposto sobre GGR − taxa do gateway (ajuste em Configurações).</p>`;
     let charts = [];
     const range = () => {
@@ -188,7 +184,7 @@
         ["Prêmios pagos", M(k.prizes)], ["Pagamentos (saques)", M(k.withdrawals)], ["Depósitos", M(k.deposits)], ["Imposto estimado", M(k.tax)],
         ["GGR esportes", M(k.sports_ggr)], ["GGR cassino", M(k.casino_ggr)], ["Novos cadastros", k.signups], ["1º depósito (FTD)", k.ftd],
         ["Jogadores ativos", k.active], ["Bilhetes", k.bets], ["Saldo dos jogadores", M(k.player_balance)], ["Exposição em aberto", M(k.open_exposure)],
-        ["Saques pendentes", `${k.pending_withdrawals} · ${M(k.pending_withdrawals_sum)}`], ["Alertas abertos", k.open_alerts, k.open_alerts ? false : null]];
+        ["Saques pendentes", `${k.pending_withdrawals} · ${M(k.pending_withdrawals_sum)}`]];
       RS.$("#d-kpis").innerHTML = cards.map(([l, v, ok]) => `<div class="kpi ${ok === true ? "pos" : ok === false ? "neg" : ""}"><small>${l}</small><b>${v}</b></div>`).join("");
       const labels = s.map((x) => (r.bucket === "hour" ? x.at.slice(11, 16) : `${x.at.slice(8, 10)}/${x.at.slice(5, 7)}`));
       charts.forEach((c) => c.destroy()); charts = [];
@@ -204,11 +200,6 @@
       draw("#c-users", "bar", labels, [
         { label: "Cadastros", data: s.map((x) => x.signups), backgroundColor: "#4b63a8" },
         { label: "Bilhetes", data: s.map((x) => x.bets_count), backgroundColor: "#ffb23e" }]);
-      if (can("alerts.view")) {
-        const { data } = await sb.from("alerts").select("*").neq("status", "resolvido").order("created_at", { ascending: false }).limit(5);
-        RS.$("#d-alerts").innerHTML = table(["Quando", "Gravidade", "Descrição"],
-          (data || []).map((a) => [RS.date(a.created_at), `<span class="badge sev-${a.severity}">${a.severity}</span>`, esc(a.message)]), "Nenhum alerta aberto.");
-      }
     }
     const ymd = (d) => d.toLocaleDateString("sv-SE");
     const today = new Date(), weekAgo = new Date(); weekAgo.setDate(weekAgo.getDate() - 6);
@@ -405,7 +396,6 @@
 
   gate.remove();
   RS.$("#admin").hidden = false;
-  alertCount();
   const start = location.hash.slice(1);
   window.RSadmin.ready = () => go(MODS.some((m) => m.id === start) ? start : MODS[0].id);
   if (window.RSmods.loaded) window.RSadmin.ready();
