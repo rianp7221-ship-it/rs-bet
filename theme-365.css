@@ -10,6 +10,9 @@
   color-scheme: dark;
 }
 body { background: var(--bg); color: var(--text); }
+/* barra da hora do iPhone e "puxar para atualizar": verde do topo, não amarelo */
+html { background: var(--g365); }
+@media (max-width: 1000px) { body:not(.on-casino):has(> .layout) { background: var(--g365); } }
 a { color: inherit; }
 
 /* superfícies que eram brancas */
