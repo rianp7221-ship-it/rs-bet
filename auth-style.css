@@ -10,8 +10,9 @@
 }
 * { box-sizing: border-box; margin: 0; }
 html { scroll-behavior: smooth; background: var(--bg); }
-/* sem arrastar a página para o lado e sem o "elástico" branco ao puxar (iOS) */
-html, body { overflow-x: hidden; overscroll-behavior: none; }
+/* sem arrastar a página para o lado; ao puxar para atualizar aparece laranja, não branco */
+html, body { overflow-x: hidden; overscroll-behavior-x: none; }
+html { background: var(--primary); }
 @supports (overflow: clip) { html, body { overflow-x: clip; } }
 body { background: var(--bg); color: var(--text); font-family: "Roboto", system-ui, sans-serif; font-size: 14px; min-height: 100vh; }
 a { color: inherit; text-decoration: none; }
