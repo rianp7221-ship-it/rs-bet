@@ -10,6 +10,9 @@
 }
 * { box-sizing: border-box; margin: 0; }
 html { scroll-behavior: smooth; background: var(--bg); }
+/* sem arrastar a página para o lado e sem o "elástico" branco ao puxar (iOS) */
+html, body { overflow-x: hidden; overscroll-behavior: none; }
+@supports (overflow: clip) { html, body { overflow-x: clip; } }
 body { background: var(--bg); color: var(--text); font-family: "Roboto", system-ui, sans-serif; font-size: 14px; min-height: 100vh; }
 a { color: inherit; text-decoration: none; }
 svg.i { width: 20px; height: 20px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -418,7 +421,7 @@ body.slip-open .overlay, body.menu-open .overlay { display: block; }
 .mk-group h4 { font-size: 13px; font-weight: 800; margin: 0 0 6px; }
 .mk-group .odds { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 6px; }
 .bottom-nav { grid-template-columns: repeat(4, 1fr) 76px; align-items: center; }
-.bottom-nav a { position: relative; }
+.bottom-nav a { position: relative; min-width: 0; }
 .bn-badge { position: absolute; top: 3px; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--green); color: #fff; font-style: normal; font-size: 11px; font-weight: 700; display: grid; place-items: center; }
 .bn-badge.hidden, .bn-ball, body.on-casino .bn-chip { display: none !important; }
 .bn-switch span { width: 54px; height: 54px; margin-top: -16px; border-radius: 50%; display: grid; place-items: center; background: var(--primary); color: #fff; border: 3px solid #fff; box-shadow: 0 4px 12px rgba(0,0,0,.25); }
