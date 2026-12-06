@@ -4,7 +4,7 @@
 #rs-header { position: sticky; top: 0; z-index: 60; background: var(--primary); color: #fff; }
 /* no celular o topo rola junto com a página (como na Betano) */
 @media (max-width: 1000px) {
-  #rs-header { position: relative; } .cs-nav { top: 0; }
+  body:has(> .layout) > #rs-header { position: relative; } .cs-nav { top: 0; }
   /* o iPhone pinta a barra da hora e o "puxar para atualizar" com a cor do body */
   body:not(.on-casino):has(> .layout) { background: var(--primary); padding-bottom: 0; }
   body:not(.on-casino):has(> .layout) > .footer { padding-bottom: 154px; }
