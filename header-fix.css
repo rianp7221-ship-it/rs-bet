@@ -2,6 +2,8 @@
    header-fix.css — cabeçalho laranja fixo + menu da conta
    ===================================================== */
 #rs-header { position: sticky; top: 0; z-index: 60; background: var(--primary); color: #fff; }
+/* no celular o topo rola junto com a página (como na Betano) */
+@media (max-width: 1000px) { #rs-header { position: relative; } .cs-nav { top: 0; } }
 .hdr { max-width: 1480px; margin: 0 auto; padding: 0 16px; display: flex; align-items: center; gap: 28px; height: 64px; }
 #rs-header .logo { color: #fff; font-size: 26px; }
 #rs-header .logo span { color: #fff; opacity: .85; }
