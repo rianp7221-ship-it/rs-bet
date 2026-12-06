@@ -3,7 +3,13 @@
    ===================================================== */
 #rs-header { position: sticky; top: 0; z-index: 60; background: var(--primary); color: #fff; }
 /* no celular o topo rola junto com a página (como na Betano) */
-@media (max-width: 1000px) { #rs-header { position: relative; } .cs-nav { top: 0; } }
+@media (max-width: 1000px) {
+  #rs-header { position: relative; } .cs-nav { top: 0; }
+  /* o iPhone pinta a barra da hora e o "puxar para atualizar" com a cor do body */
+  body:not(.on-casino):has(> .layout) { background: var(--primary); padding-bottom: 0; }
+  body:not(.on-casino):has(> .layout) > .footer { padding-bottom: 154px; }
+  body:not(.on-casino) > .layout { background: var(--bg); min-height: 100vh; }
+}
 .hdr { max-width: 1480px; margin: 0 auto; padding: 0 16px; display: flex; align-items: center; gap: 28px; height: 64px; }
 #rs-header .logo { color: #fff; font-size: 26px; }
 #rs-header .logo span { color: #fff; opacity: .85; }
