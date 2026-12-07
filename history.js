@@ -13,7 +13,7 @@
   const betBadge = (b) => (b.status === "cashout" ? RS.betBadge(b) : badge(b.status));
   const TYPE = (n) => (n === 1 ? "Simples" : n === 2 ? "Dupla" : n === 3 ? "Tripla" : "Múltipla");
   const MNAME = { "1x2": "Resultado Final", boost: "Resultado Final · Odd turbinada", ou15: "Total de Gols", ou25: "Total de Gols", ou35: "Total de Gols", btts: "Ambas Marcam", btts1: "Ambas Marcam 1º Tempo", btts2: "Ambas Marcam 2º Tempo", ht1x2: "Resultado 1º Tempo", ou05: "Total de Gols", ou45: "Total de Gols", ou55: "Total de Gols", dc: "Chance Dupla", dnb: "Empate Anula", c1x2: "Escanteios 1X2", s1x2: "Chutes 1X2", t1x2: "Chutes no Gol 1X2", eg: "Gols Exatos", cs: "Placar Exato" };
-  const mname = (mk) => MNAME[mk] || (/^ou\d{4,}$/.test(mk) ? "Total de Pontos" : /^hc[mp]\d+$/.test(mk) ? "Handicap de Pontos" : /^co\d+$/.test(mk) ? "Total de Escanteios" : /^k\d+$/.test(mk) ? "Total de Cartões" : PXN[mk.replace(/\d+$/, "")] && /\d$/.test(mk) ? PXN[mk.replace(/\d+$/, "")] : /^s\d+$/.test(mk) ? "Total de Chutes" : /^t\d+$/.test(mk) ? "Total de Chutes no Gol" : RS.esc(mk));
+  const mname = (mk, m) => MNAME[mk] || (/^ou\d{4,}$/.test(mk) ? "Total de Pontos" : /^hc[mp]\d+$/.test(mk) ? "Handicap de Pontos" : /^co\d+$/.test(mk) ? "Total de Escanteios" : /^k\d+$/.test(mk) ? "Total de Cartões" : PXN[mk.replace(/\d+$/, "")] && /\d$/.test(mk) ? (m ? PXN[mk.replace(/\d+$/, "")].replace(/ Casa$/, ` ${m.home}`).replace(/ Fora$/, ` ${m.away}`) : PXN[mk.replace(/\d+$/, "")]) : /^s\d+$/.test(mk) ? "Total de Chutes" : /^t\d+$/.test(mk) ? "Total de Chutes no Gol" : RS.esc(mk));
   const LINE = { ou05: "0,5", ou15: "1,5", ou25: "2,5", ou35: "3,5", ou45: "4,5", ou55: "5,5" };
   const PXN = { hto: "Gols 1º Tempo", gh: "Gols Casa", ga: "Gols Fora", ch: "Escanteios Casa", ca: "Escanteios Fora", kh: "Cartões Casa", ka: "Cartões Fora", sh: "Chutes Casa", sa: "Chutes Fora", fo: "Total de Faltas", th: "Total de Laterais" };
   let bets = [], betTab = "open", betFilter = "";
@@ -97,7 +97,7 @@
   const legShow = (s) => legLive(s) || ["won", "lost"].includes(s.status);
   const legList = (s) => s.pick.split("|").map((l) => { const [market, pick] = l.split(":");
     const st = legShow(s) ? legState(market, pick, s.matches) : null, now = legLive(s) ? legNow(market, pick, s.matches) : "";
-    return `<li class="lg-${st || "open"}"><b>${RS.esc(selName({ ...s, market, pick }))}</b><small>${mname(market)}${now ? ` · <em>${RS.esc(now)}</em>` : ""}</small></li>`; }).join("")
+    return `<li class="lg-${st || "open"}"><b>${RS.esc(selName({ ...s, market, pick }))}</b><small>${RS.esc(mname(market, s.matches))}${now ? ` · <em>${RS.esc(now)}</em>` : ""}</small></li>`; }).join("")
     + (legLive(s) ? `<li class="lg-note">Status ao vivo indicativo · a liquidação oficial é no fim do jogo</li>` : "");
   function when(iso) {
     const d = new Date(iso), hm = d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
@@ -169,7 +169,7 @@
         ${sels.map((s) => `<div class="bc-sel" data-m="${s.match_id}">
           <div class="bc-l1">${RS.icon("ball")}<b${s.market === "bb" ? ' class="bc-bb"' : ""}>${RS.esc(selName(s))}</b>${mark(s)}${s.boosted ? `<em class="bc-boost">${RS.icon("bolt")}</em>` : ""}<span>${selOdd(s).toFixed(2)}</span></div>
           ${s.boosted ? `<div class="bc-boost-l">${RS.icon("bolt")} Odd turbinada · sem cash out</div>` : ""}
-          ${s.market === "bb" ? "" : `<div class="bc-mk">${mname(s.market || "1x2")}</div>`}
+          ${s.market === "bb" ? "" : `<div class="bc-mk">${RS.esc(mname(s.market || "1x2", s.matches))}</div>`}
           <div class="bc-l3"><span class="bc-teams">${logo(s.matches.home_logo)}${RS.esc(s.matches.home)}<br>${logo(s.matches.away_logo)}${RS.esc(s.matches.away)}</span><span class="bc-st" data-st="${s.match_id}">${selState(s)}</span></div>
           ${s.market === "bb" ? `<ul class="bc-legs" data-legs="${s.match_id}">${legList(s)}</ul>` : ""}</div>`).join("")}
         <div class="bc-row"><span>Aposta</span><b>${RS.money(b.stake)}</b></div>
@@ -276,7 +276,7 @@
       x.fillText(fit((s.status === "won" ? "✓ " : s.status === "lost" ? "✕ " : "") + selName(s), W - 260 - sw2), 110, y + 30);
       const lgs = legsOf2(s);
       x.fillStyle = "#6b7590"; F(500, 30);
-      x.fillText(fit(lgs.length ? `${lgs.length} seleções no mesmo jogo` : plain(mname(s.market || "1x2")), W - 220), 110, y + 78);
+      x.fillText(fit(lgs.length ? `${lgs.length} seleções no mesmo jogo` : plain(mname(s.market || "1x2", s.matches)), W - 220), 110, y + 78);
       if (!one) {
         let tx = 110;
         for (const l of [logos[i * 2], logos[i * 2 + 1]]) if (l) { x.drawImage(l, tx, y + 100, 34, 34); tx += 42; }
@@ -291,7 +291,7 @@
         x.fillStyle = "#fff"; F(900, 20); const ic = ls === "won" ? "✓" : ls === "lost" ? "✕" : String(li + 1); x.fillText(ic, 130 - x.measureText(ic).width / 2, ly + 1);
         x.fillStyle = "#141a2b"; F(700, 36); const nm = fit(selName({ ...s, market: mk, pick: pk }), 500); x.fillText(nm, 170, ly);
         const nw = x.measureText(nm).width;
-        x.fillStyle = "#6b7590"; F(400, 30); x.fillText(fit(` · ${plain(mname(mk))}`, W - 280 - nw), 170 + nw, ly);
+        x.fillStyle = "#6b7590"; F(400, 30); x.fillText(fit(` · ${plain(mname(mk, s.matches))}`, W - 280 - nw), 170 + nw, ly);
         ly += legH;
       }
       if (shown[i].rest) { x.fillStyle = "#6b7590"; F(500, 30); x.fillText(`+ ${shown[i].rest} ${shown[i].rest === 1 ? "seleção" : "seleções"}`, 170, ly); }
