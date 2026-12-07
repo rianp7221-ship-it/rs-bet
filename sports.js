@@ -726,8 +726,8 @@
       return `<div class="slip-item">
         <div class="si-main">${s.market === "bb"
           ? `<b class="si-bb">${RS.icon("ball")} Criar Aposta</b><small>${crest(m, "home")} ${RS.esc(m.home)} - ${RS.esc(m.away)} ${crest(m, "away")}</small>
-            <ul class="si-legs">${legsOf(s).map(([k, p]) => `<li><b>${RS.esc(name(k, p))}</b><small>${mkName(k)}</small></li>`).join("")}</ul>`
-          : `<b>${icon(m.sport)} ${RS.esc(name(s.market, s.pick))}</b><small class="si-mkt">${mkName(s.market)}</small>
+            <ul class="si-legs">${legsOf(s).map(([k, p]) => `<li><b>${RS.esc(name(k, p))}</b><small>${RS.esc(mkName(k))}</small></li>`).join("")}</ul>`
+          : `<b>${icon(m.sport)} ${RS.esc(name(s.market, s.pick))}</b><small class="si-mkt">${RS.esc(mkName(s.market))}</small>
           <small class="si-teams">${crest(m, "home")}${RS.esc(m.home)}<br>${crest(m, "away")}${RS.esc(m.away)}</small>`}
           ${s.market === "boost" ? `<small class="si-boost">${RS.icon("bolt")} Odd turbinada · <b>Sem cash out</b>${Number(boost.max_stake) > 0 ? ` · máx. ${RS.money(boost.max_stake)}` : ""}</small>` : ""}
           ${suspended(m) ? `<small class="si-lock">${RS.icon("lock")} Mercado suspenso</small>` : ""}</div>
