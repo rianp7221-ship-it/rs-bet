@@ -31,6 +31,7 @@
   const coKeys = (m) => Object.keys(m?.markets || {}).filter((k) => /^co\d+$/.test(k)).sort((a, b) => a.slice(2) - b.slice(2));
   const coLine = (k) => (Number(k.slice(2)) / 10).toLocaleString("pt-BR");
   const PX = { hto: "Gols 1º Tempo", gh: "Gols Casa", ga: "Gols Fora", ch: "Escanteios Casa", ca: "Escanteios Fora", kh: "Cartões Casa", ka: "Cartões Fora", sh: "Chutes Casa", sa: "Chutes Fora", fo: "Faltas", th: "Laterais" };
+  const pxName = (p, m) => (m ? PX[p].replace(/ Casa$/, ` ${m.home}`).replace(/ Fora$/, ` ${m.away}`) : PX[p]);
   const pxKeys = (m, p) => Object.keys(m?.markets || {}).filter((k) => k.startsWith(p) && /^\d+$/.test(k.slice(p.length))).sort((a, b) => a.slice(p.length) - b.slice(p.length));
   const pxLine = (k) => (Number(k.replace(/^[a-z]+/, "")) / 10).toLocaleString("pt-BR");
   const pxRows = (p) => (m) => pxKeys(m, p).map((k) => [[k, "over", mkDef(k)[1].over], [k, "under", mkDef(k)[1].under]]);
@@ -40,11 +41,11 @@
   const hcLine = (k, s = 1) => { const v = (k[2] === "m" ? -1 : 1) * s * Number(k.slice(3)) / 10; return (v > 0 ? "+" : "") + v.toLocaleString("pt-BR"); };
   const ptKeys = (m) => Object.keys(m?.markets || {}).filter((k) => /^ou\d{4,}$/.test(k)).sort((a, b) => a.slice(2) - b.slice(2));
   const hcKeys = (m) => Object.keys(m?.markets || {}).filter((k) => /^hc[mp]\d+$/.test(k)).sort((a, b) => (a[2] === "m" ? -1 : 1) * a.slice(3) - (b[2] === "m" ? -1 : 1) * b.slice(3));
-  const mkDef = (k) => MK[k] || (/^ou\d{4,}$/.test(k) ? [`Total de Pontos ${pxLine(k)}`, { over: `Mais de ${pxLine(k)}`, under: `Menos de ${pxLine(k)}` }]
+  const mkDef = (k, m) => MK[k] || (/^ou\d{4,}$/.test(k) ? [`Total de Pontos ${pxLine(k)}`, { over: `Mais de ${pxLine(k)}`, under: `Menos de ${pxLine(k)}` }]
     : /^hc[mp]\d+$/.test(k) ? [`Handicap ${hcLine(k)}`, { home: `Casa ${hcLine(k)}`, away: `Fora ${hcLine(k, -1)}` }]
     : /^co\d+$/.test(k) ? [`Escanteios ${coLine(k)}`, { over: `Mais de ${coLine(k)}`, under: `Menos de ${coLine(k)}` }]
     : /^k\d+$/.test(k) ? [`Cartões ${kLine(k)}`, { over: `Mais de ${kLine(k)}`, under: `Menos de ${kLine(k)}` }]
-    : PX[k.replace(/\d+$/, "")] && /\d$/.test(k) ? [`${PX[k.replace(/\d+$/, "")]} ${pxLine(k)}`, { over: `Mais de ${pxLine(k)}`, under: `Menos de ${pxLine(k)}` }]
+    : PX[k.replace(/\d+$/, "")] && /\d$/.test(k) ? [`${pxName(k.replace(/\d+$/, ""), m)} ${pxLine(k)}`, { over: `Mais de ${pxLine(k)}`, under: `Menos de ${pxLine(k)}` }]
     : /^[st]\d+$/.test(k) ? [`${k[0] === "s" ? "Chutes" : "Chutes no Gol"} ${kLine(k)}`, { over: `Mais de ${kLine(k)}`, under: `Menos de ${kLine(k)}` }] : [k, {}]);
   const stKeys = (m, p) => Object.keys(m?.markets || {}).filter((k) => k[0] === p && /^[st]\d+$/.test(k)).sort((a, b) => a.slice(1) - b.slice(1));
   // abas de mercados: setas e degradê nas pontas quando há mais abas para o lado
@@ -423,8 +424,8 @@
     { key: "ou", tab: "goals", name: "Total de Gols Mais/Menos", rows: () => ["ou05", "ou15", "ou25", "ou35", "ou45", "ou55"].map((k) => Object.entries(MK[k][1]).map(([p, l]) => [k, p, l])) },
     { key: "eg", tab: "goals", name: "Gols Exatos", rows: () => [[0, 1, 2], [3, 4, 5], [6]].map((r) => r.map((n) => ["eg", "g" + n, `${n} ${n === 1 ? "gol" : "gols"}`])) },
     { key: "cs", tab: "goals", name: "Placar Exato", rows: csRows },
-    { key: "gh", tab: "goals", name: "Gols Casa Mais/Menos", rows: pxRows("gh") },
-    { key: "ga", tab: "goals", name: "Gols Fora Mais/Menos", rows: pxRows("ga") },
+    { key: "gh", tab: "goals", name: (m) => `Gols ${m.home} Mais/Menos`, rows: pxRows("gh") },
+    { key: "ga", tab: "goals", name: (m) => `Gols ${m.away} Mais/Menos`, rows: pxRows("ga") },
     { key: "hto", tab: "goals", name: "Gols 1º Tempo Mais/Menos", rows: pxRows("hto") },
     { key: "btts", tab: "goals", name: "Ambas equipes Marcam", rows: () => [[["btts", "yes", "Sim"], ["btts", "no", "Não"]]] },
     { key: "btts1", tab: "goals", name: "Ambas Marcam 1º Tempo", rows: () => [[["btts1", "yes", "Sim"], ["btts1", "no", "Não"]]] },
@@ -433,15 +434,15 @@
     { key: "dnb", tab: "main", name: "Empate Anula", rows: (m) => [[["dnb", "home", m.home], ["dnb", "away", m.away]]] },
     { key: "c1x2", tab: "corners", name: "Escanteios 1X2", rows: (m) => [[["c1x2", "home", m.home], ["c1x2", "draw", "Empate"], ["c1x2", "away", m.away]]] },
     { key: "co", tab: "corners", name: "Total de Escanteios Mais/Menos", rows: (m) => coKeys(m).map((k) => [[k, "over", mkDef(k)[1].over], [k, "under", mkDef(k)[1].under]]) },
-    { key: "ch", tab: "corners", name: "Escanteios Casa Mais/Menos", rows: pxRows("ch") },
-    { key: "ca", tab: "corners", name: "Escanteios Fora Mais/Menos", rows: pxRows("ca") },
+    { key: "ch", tab: "corners", name: (m) => `Escanteios ${m.home} Mais/Menos`, rows: pxRows("ch") },
+    { key: "ca", tab: "corners", name: (m) => `Escanteios ${m.away} Mais/Menos`, rows: pxRows("ca") },
     { key: "ko", tab: "cards", name: "Total de Cartões Mais/Menos", rows: (m) => kKeys(m).map((k) => [[k, "over", mkDef(k)[1].over], [k, "under", mkDef(k)[1].under]]) },
-    { key: "kh", tab: "cards", name: "Cartões Casa Mais/Menos", rows: pxRows("kh") },
-    { key: "ka", tab: "cards", name: "Cartões Fora Mais/Menos", rows: pxRows("ka") },
+    { key: "kh", tab: "cards", name: (m) => `Cartões ${m.home} Mais/Menos`, rows: pxRows("kh") },
+    { key: "ka", tab: "cards", name: (m) => `Cartões ${m.away} Mais/Menos`, rows: pxRows("ka") },
     { key: "s1x2", tab: "shots", name: "Chutes 1X2", rows: (m) => [[["s1x2", "home", m.home], ["s1x2", "draw", "Empate"], ["s1x2", "away", m.away]]] },
     { key: "so", tab: "shots", name: "Total de Chutes Mais/Menos", rows: (m) => stKeys(m, "s").map((k) => [[k, "over", mkDef(k)[1].over], [k, "under", mkDef(k)[1].under]]) },
-    { key: "sh", tab: "shots", name: "Chutes Casa Mais/Menos", rows: pxRows("sh") },
-    { key: "sa", tab: "shots", name: "Chutes Fora Mais/Menos", rows: pxRows("sa") },
+    { key: "sh", tab: "shots", name: (m) => `Chutes ${m.home} Mais/Menos`, rows: pxRows("sh") },
+    { key: "sa", tab: "shots", name: (m) => `Chutes ${m.away} Mais/Menos`, rows: pxRows("sa") },
     { key: "t1x2", tab: "shots", name: "Chutes no Gol 1X2", rows: (m) => [[["t1x2", "home", m.home], ["t1x2", "draw", "Empate"], ["t1x2", "away", m.away]]] },
     { key: "fo", tab: "fouls", name: "Total de Faltas Mais/Menos", rows: pxRows("fo") },
     { key: "th", tab: "throwins", name: "Total de Laterais Mais/Menos", rows: pxRows("th") },
@@ -480,7 +481,7 @@
         ${canBB ? `<button class="bb-toggle ${bb ? "on" : ""}" data-bb="${m.id}" aria-pressed="${bb}">CRIAR<br>APOSTA</button>` : ""}</div>
       ${bb ? `<p class="mv-hint">Escolha de 2 a ${BB_MAX} mercados deste jogo para combinar numa aposta só.</p>` : ""}
       <div class="mv-body">${groups.map((g) => `<div class="mv-acc ${mvClosed.has(g.key) ? "closed" : ""}">
-        <button class="mv-acc-h" data-mvacc="${g.key}"><span>${g.name}</span>${canBB && g.ca !== false ? `<i class="ca">CA</i>` : ""}<i class="mv-chev"></i></button>
+        <button class="mv-acc-h" data-mvacc="${g.key}"><span>${RS.esc(typeof g.name === "function" ? g.name(m) : g.name)}</span>${canBB && g.ca !== false ? `<i class="ca">CA</i>` : ""}<i class="mv-chev"></i></button>
         <div class="mv-acc-b">${g.html.map((r) => `<div class="odds">${r}</div>`).join("")}</div></div>`).join("")
         || `<p class="empty">Nenhum mercado disponível nesta aba.</p>`}</div>`);
     el.querySelector(".mv-body").scrollTop = keep;
@@ -720,7 +721,7 @@
       const m = matches.find((x) => x.id === id);
       const name = (mk, p) => (mk === "1x2" || mk === "boost" || mk === "dnb" || /^([cst]|ht)1x2$/.test(mk) ? (p === "home" ? m.home : p === "away" ? m.away : "Empate")
         : /^hc[mp]\d+$/.test(mk) ? `${p === "home" ? m.home : m.away} ${hcLine(mk, p === "home" ? 1 : -1)}` : mkDef(mk)[1][p]);
-      const mkName = (mk) => (mk === "boost" ? "Resultado Final · Odd turbinada" : mk === "1x2" ? (m.sport === "Basquete" ? "Vencedor" : "Resultado Final") : /^hc[mp]\d+$/.test(mk) ? "Handicap de Pontos" : mkDef(mk)[0]);
+      const mkName = (mk) => (mk === "boost" ? "Resultado Final · Odd turbinada" : mk === "1x2" ? (m.sport === "Basquete" ? "Vencedor" : "Resultado Final") : /^hc[mp]\d+$/.test(mk) ? "Handicap de Pontos" : mkDef(mk, m)[0]);
       const up = s.odd > s.base;
       return `<div class="slip-item">
         <div class="si-main">${s.market === "bb"
