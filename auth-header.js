@@ -288,7 +288,7 @@
       <div class="acct-bal2"><div><small>Saldo total</small><b id="pop-balance">${RS.money(me.balance)}</b></div><button class="icon-btn" data-a="refresh" aria-label="Atualizar saldo">${RS.icon("refresh")}</button></div>
       <div class="acct-grid"><button class="btn btn-outline" data-a="withdraw">Sacar</button><button class="btn btn-green" data-a="deposit">Depositar</button></div>
       <nav class="acct-menu">${item("overview", "grid", "Minha conta")}${item("tx", "card", "Transações")}${item("bets", "receipt", "Minhas apostas")}${item("bonus", "gift", "Bônus")}
-        ${item("wheel", "star", "Roda da Sorte")}${item("refer", "share", "Indique e ganhe")}${item("data", "user", "Dados pessoais")}${item("security", "key", "Login & Segurança")}
+        ${item("wheel", "star", "Roda da Sorte")}<a class="acct-group" href="https://chat.whatsapp.com/EpIhV1NKw41CR7v10oVyk1" target="_blank" rel="noopener">${RS.icon("msg")}<span>Grupo de clientes no WhatsApp</span><i>›</i></a>${item("refer", "share", "Indique e ganhe")}${item("data", "user", "Dados pessoais")}${item("security", "key", "Login & Segurança")}
         ${item("limits", "lock", "Jogo responsável")}${item("support", "headset", "Suporte")}${item("feedback", "msg", "Enviar sugestão")}</nav>
       ${me.is_admin || me.staff_role ? `<a class="btn btn-primary" href="admin.html" style="margin:8px 0">Painel Admin</a>` : ""}
       <button class="acct-out" data-a="logout">${RS.icon("logout")} Sair</button>`;
