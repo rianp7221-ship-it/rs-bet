@@ -1022,6 +1022,16 @@ body.on-casino .bottom-nav a.bn-cz.active { color: #ff7a1a; }
 .pt-top::before { content: ""; position: absolute; inset: 0; z-index: -1; background: repeating-linear-gradient(115deg, rgba(255,255,255,.07) 0 14px, transparent 14px 40px); }
 .pt-top .pc-top-logos { right: 14px; top: 40px; display: flex; gap: 4px; margin: 0; }
 .pt-top .pc-top-logos img { width: 44px; height: 44px; }
+.pt-rank { --pt-bg: linear-gradient(150deg, #f5b400, #b36b00 55%, #2a1a00); --pt-g: rgba(255,230,120,.35); }
+.rk-list { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 6px; }
+.rk-list li { display: grid; grid-template-columns: 34px 1fr auto auto; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; background: #f4f5f8; font-size: 14px; }
+.rk-list li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.rk-list li b { font-size: 13px; }
+.rk-list li em { font-style: normal; font-weight: 900; color: #0b8a4a; font-size: 13px; }
+.rk-list li.rk-me { background: #fff1e6; outline: 2px solid #ff5a00; }
+.rk-pos { font-style: normal; font-weight: 900; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: #dde0e8; font-size: 12px; }
+.rk-p1 { background: #ffd34d; } .rk-p2 { background: #d7dbe3; } .rk-p3 { background: #e9a46a; }
+.rk-last-t { margin: 0 0 6px !important; font-weight: 700; }
 .pt-refer { --pt-bg: linear-gradient(150deg, #1fbf6d, #0b6b3a 60%, #062a17); --pt-g: rgba(198,255,107,.3); }
 .pt-art-ic { right: -10px; top: 18px; transform: rotate(-12deg); opacity: .9; }
 .pt-art-ic svg.i { width: 96px; height: 96px; color: rgba(255,255,255,.25); }
@@ -1398,6 +1408,7 @@ body.on-casino { background: #1b1d24; }
 .pt-tag .i { width: 10px; height: 10px; }
 .pt-tag-hot { color: #fff; background: linear-gradient(180deg, #ff4d4d, #d11a1a); }
 .pt-tag-lime { color: #0b2a00; background: linear-gradient(180deg, #e4ff8a, #9be22d); }
+.pt-tag-rank { color: #3a2600; background: linear-gradient(180deg, #ffe27a, #f5b400); }
 .pt-wheel { --pt-accent: #ffd34d; --pt-bg: radial-gradient(circle at 85% 30%, rgba(255,170,40,.55), transparent 50%), linear-gradient(160deg, #3a1f6e, #160c30 70%); }
 .pt-top { --pt-accent: #ffd34d; }
 .pt-casino { --pt-accent: #ffd34d; }
