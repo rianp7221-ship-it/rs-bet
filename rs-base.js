@@ -189,13 +189,35 @@ RS.refer = async () => {
     ${ref ? `<p class="muted small">Convidados: <b>${ref.invited}</b> · com depósito: <b>${ref.qualified}</b> · ganho: <b>${RS.money(ref.earned)}</b></p>` : ""}
     <input class="input" readonly value="${url}">
     <a class="btn btn-green w-full" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(text)}">Enviar pelo WhatsApp</a>
-    <button class="btn btn-primary w-full" id="ref-copy">${navigator.share ? "Compartilhar link" : "Copiar link"}</button>`);
+    <button class="btn btn-primary w-full" id="ref-copy">${navigator.share ? "Compartilhar link" : "Copiar link"}</button>
+    <button class="btn btn-outline w-full" id="ref-rank" style="margin-top:8px">Ranking da semana: freebet para os 3 primeiros</button>`);
+  RS.$("#ref-rank", m)?.addEventListener("click", () => { m.remove(); RS.ranking(); });
   RS.$("#ref-copy", m).onclick = async () => {
     try {
       if (navigator.share) await navigator.share({ title: "Real Sports", text });
       else { await navigator.clipboard.writeText(url); RS.toast("Link copiado!", "ok"); }
     } catch { /* cancelado */ }
   };
+};
+
+// Ranking semanal de indicação: os 3 que mais trouxerem amigos com depósito na semana ganham freebet
+RS.ranking = async () => {
+  const r = await RS.rpc("referral_ranking").catch(() => null);
+  if (!r) { RS.refer(); return; }
+  const pr = r.prizes || [], fim = new Date(r.end);
+  const medal = (p) => `<i class="rk-pos rk-p${p}">${p}º</i>`;
+  const row = (x, extra) => `<li class="${x.me ? "rk-me" : ""}">${medal(x.pos)}<span>${RS.esc(x.name)}${x.me ? " (você)" : ""}</span>
+    <b>${x.friends} ${x.friends === 1 ? "amigo" : "amigos"}</b>${extra || (pr[x.pos - 1] && x.friends >= r.min_friends ? `<em>${RS.money(pr[x.pos - 1])}</em>` : "")}</li>`;
+  const m = RS.modal(`<h3>Ranking da semana</h3>
+    <p class="muted small">Os 3 que mais trouxerem amigos até domingo ganham freebet:
+      ${pr.map((v, i) => `<b>${i + 1}º ${RS.money(v)}</b>`).join(" · ")}.
+      Conta o amigo que criar conta pelo seu link nesta semana e depositar ${RS.money(r.min_deposit)} ou mais.
+      Para ganhar, precisa de pelo menos ${r.min_friends} amigos. Fecha domingo, ${new Date(fim - 864e5).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}, às 23h59.</p>
+    ${r.top.length ? `<ol class="rk-list">${r.top.map((x) => row(x)).join("")}</ol>` : `<p class="muted">Ninguém pontuou ainda nesta semana. Convide agora e saia na frente!</p>`}
+    ${r.me && r.me.pos > 10 ? `<p class="small">Você está em <b>${r.me.pos}º</b> com <b>${r.me.friends}</b> ${r.me.friends === 1 ? "amigo" : "amigos"}.</p>` : ""}
+    ${r.last.length ? `<p class="muted small rk-last-t">Ganhadores da semana passada</p><ol class="rk-list rk-last">${r.last.map((x) => row(x, `<em>${RS.money(x.prize)}</em>`)).join("")}</ol>` : ""}
+    <button class="btn btn-green w-full" id="rk-inv">${r.logged ? "Convidar amigos" : "Entrar para convidar"}</button>`);
+  RS.$("#rk-inv", m).onclick = () => { m.remove(); RS.refer(); };
 };
 
 // guarda indicação (?ref=) e afiliado (?aff=) para enviar no cadastro

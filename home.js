@@ -47,7 +47,8 @@
           ${b.cta ? `<span class="pt-pill">${RS.esc(b.cta)}</span>` : ""}</span></a>`).join("")}</div>`);
       const ps = RS.$("#pc-strip"), cz = RS.$(".pt-casino", ps);
       if (cz) cz.insertAdjacentHTML("afterend", refer); else ps.insertAdjacentHTML("beforeend", refer);
-      wheelSub(); loadTop(); casinoArt(); referCard();
+      RS.$(".pt-refer", ps).insertAdjacentHTML("afterend", `<a class="pt pt-wide pt-rank hidden" href="#" data-rank id="pc-rank"></a>`);
+      wheelSub(); loadTop(); casinoArt(); referCard(); rankCard();
     })();
     document.addEventListener("click", (e) => { if (e.target.closest("#pc-strip [data-promo-dep]")) { e.preventDefault(); document.dispatchEvent(new Event("rs:deposit")); } });
     strip.addEventListener("click", (e) => { if (e.target.closest("[data-promo-dep]")) { e.preventDefault(); document.dispatchEvent(new Event("rs:deposit")); } });
@@ -178,6 +179,18 @@
     const el = RS.$("#pc-refer-t");
     if (el && ref?.reward) el.textContent = `Convide e ganhe ${RS.money(ref.reward)}`;
   }
+  async function rankCard() {
+    const r = await RS.rpc("referral_ranking").catch(() => null), el = RS.$("#pc-rank");
+    if (!el) return;
+    if (!r) { el.remove(); return; }
+    const lead = r.top[0], pr = r.prizes || [];
+    el.innerHTML = `<span class="pt-ic">${RS.icon("star")}</span><span class="pt-art pt-art-ic">${RS.icon("star")}</span>
+      <span class="pt-t"><i class="pt-tag pt-tag-rank">Semanal</i><small class="pt-kick">${pr[0] ? `Até ${RS.money(pr[0])} de freebet` : "Indique e ganhe"}</small>
+      <b>Ranking da semana</b>
+      <span class="pt-pill">${r.me ? `Você: <em>${r.me.pos}º</em> · ${r.me.friends} ${r.me.friends === 1 ? "amigo" : "amigos"}`
+        : lead ? `Líder: ${RS.esc(lead.name)} · <em>${lead.friends}</em>` : "Ver ranking"}</span></span>`;
+    el.classList.remove("hidden");
+  }
   let topPick = null;
   async function loadTop() {
     topPick = await RS.rpc("top_pick_today").catch(() => null);
@@ -197,6 +210,7 @@
   document.addEventListener("click", (e) => {
     if (e.target.closest("#pc-strip [data-wheel]")) { e.preventDefault(); openWheel(); return; }
     if (e.target.closest("#pc-strip [data-refer]")) { e.preventDefault(); RS.refer(); return; }
+    if (e.target.closest("#pc-strip [data-rank]")) { e.preventDefault(); RS.ranking(); return; }
     if (e.target.closest("#pc-top") && topPick) {
       e.preventDefault();
       if (!window.RSsports?.add([{ id: topPick.match, pick: topPick.pick, market: topPick.market }])) RS.toast("Esse jogo não está disponível agora.", "error");
