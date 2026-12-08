@@ -8,8 +8,8 @@
   <meta name="description" content="Aposte nos principais jogos de futebol e jogue Leão da Sorte, Mines e Dados no cassino REAL SPORTS.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&family=Roboto+Condensed:wght@700;900&family=Roboto+Mono:wght@500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="auth-style.css?v=241">
-  <link rel="stylesheet" href="header-fix.css?v=234">
+  <link rel="stylesheet" href="auth-style.css?v=242">
+  <link rel="stylesheet" href="header-fix.css?v=242">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" type="image/png" href="/icons/favicon.png">
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
@@ -58,6 +58,7 @@
           <button class="icon-btn" id="app-banner-x" aria-label="Fechar"><i data-ic="x"></i></button>
         </div>
         <div class="hscroll feat" id="feat-cards"></div>
+        <a class="group-banner rank-banner hidden" href="#" id="rank-banner"></a>
         <a class="tips-banner" href="/palpites"><span class="tb-ic">🎯</span><span class="tb-t"><b>Palpites de hoje</b><small>Veja quem é favorito em cada jogo</small></span><span class="tb-go">Ver palpites ›</span></a>
         <div class="casino-strip" id="casino-strip">
           <a class="cs-tile cs-leao" href="leao.html" data-game="leao"><i>🦁</i>Leão da Sorte<small>Cassino</small></a>
@@ -269,15 +270,15 @@
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="supabase.js?v=241"></script>
-  <script src="rs-base.js?v=241"></script>
-  <script src="auth-header.js?v=241"></script>
-  <script src="sports.js?v=241"></script>
-  <script src="mines.js?v=241"></script>
-  <script src="history.js?v=241"></script>
-  <script src="track.js?v=241"></script>
-  <script src="home.js?v=241"></script>
-  <script src="casino-pf.js?v=241"></script>
+  <script src="supabase.js?v=242"></script>
+  <script src="rs-base.js?v=242"></script>
+  <script src="auth-header.js?v=242"></script>
+  <script src="sports.js?v=242"></script>
+  <script src="mines.js?v=242"></script>
+  <script src="history.js?v=242"></script>
+  <script src="track.js?v=242"></script>
+  <script src="home.js?v=242"></script>
+  <script src="casino-pf.js?v=242"></script>
   <script>
     document.querySelectorAll("[data-ic]").forEach((e) => (e.outerHTML = RS.icon(e.dataset.ic)));
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});

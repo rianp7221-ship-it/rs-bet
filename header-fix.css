@@ -163,4 +163,9 @@
 .group-banner .gb-go { flex: none; background: #fff; color: #128c4a; font-weight: 800; font-size: 13px; padding: 9px 12px; border-radius: 999px; white-space: nowrap; }
 @keyframes gb-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255,255,255,.55); } 50% { box-shadow: 0 0 0 8px rgba(255,255,255,0); } }
 @media (max-width: 380px) { .group-banner .gb-go { padding: 8px 10px; font-size: 12px; } .group-banner .gb-t small { display: none; } }
+.rank-banner { background: linear-gradient(135deg, #ffcf3a, #e08a00 60%, #9a5400); color: #2a1700; box-shadow: 0 6px 18px rgba(224,138,0,.4); }
+.rank-banner .gb-ic { color: #fff; background: rgba(0,0,0,.2); }
+.rank-banner .gb-ic svg { width: 26px; height: 26px; }
+.rank-banner .gb-t small em { font-style: normal; font-weight: 900; }
+.rank-banner .gb-go { color: #9a5400; }
 .lnav a.nav-group, .nav-group { color: #1fa855 !important; font-weight: 700; }
