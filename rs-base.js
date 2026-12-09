@@ -255,9 +255,8 @@ RS.pool = async () => {
         <small>${p.players} ${p.players === 1 ? "participante" : "participantes"} · ${p.entries} ${p.entries === 1 ? "palpite" : "palpites"}</small></div>
       ${mine}${foot}</div>`;
   };
-  const pct = 100 - Number(list[0].house_pct || 30);
   const m = RS.modal(`<h3>Bolão</h3>
-    <p class="muted small">Acerte o placar exato do jogo (tempo normal). ${pct}% de tudo que entrar vira prêmio, dividido entre quem acertar.
+    <p class="muted small">Acerte o placar exato do jogo (tempo normal). O prêmio é dividido entre quem acertar.
       Se ninguém acertar, o prêmio acumula para o próximo bolão. As entradas fecham quando o jogo começa.</p>
     ${list.map(card).join("")}`);
   m.classList.add("pl-modal");
