@@ -198,7 +198,7 @@
     const entradas = [...new Set(same.map((x) => RS.money(x.entry)))].join(" ou ");
     el.innerHTML = `<span class="gb-ic">${RS.icon("ball")}</span>
       <span class="gb-t"><b>Bolão ${RS.esc(p.home)} x ${RS.esc(p.away)}</b>
-      <small>Prêmio <em>${RS.money(p.prize)}</em>${p.carry > 0 ? " · acumulado" : ""} · ${open.length ? `entrada ${entradas}` : "em andamento"}</small></span>
+      <small>${p.prize > 0 ? `Prêmio <em>${RS.money(p.prize)}</em>` : "Prêmio sobe a cada palpite"}${p.carry > 0 ? " · acumulado" : ""} · ${open.length ? `entrada ${entradas}` : "em andamento"}</small></span>
       <span class="gb-go">${open.length ? "Dar palpite" : "Ver bolão"}</span>`;
     el.classList.remove("hidden");
   }
