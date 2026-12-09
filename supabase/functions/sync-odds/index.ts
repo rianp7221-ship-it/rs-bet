@@ -129,7 +129,7 @@ async function refreshCoverage(sb: Admin, cand: Map<string, MatchRef[]>): Promis
 }
 // a 365Scores corrige escanteios/cartões/chutes alguns minutos depois do apito (Aston Villa x PSG: 5 x 5 no apito, 6 x 5 depois):
 // com aposta que depende deles, só liquida quando a mesma leitura se repete após STATS_STABLE_MS
-const STATS_STABLE_MS = 20 * 60_000, STATS_STABLE_RETRY_MS = 5 * 60_000;
+const STATS_STABLE_MS = 10 * 60_000, STATS_STABLE_RETRY_MS = 60_000;
 // deno-lint-ignore no-explicit-any
 async function statsStable(sb: any, m: Started): Promise<boolean> {
   const { data } = await sb.from("matches").select("corners_home, corners_away, cards_home, cards_away, shots_home, shots_away, sot_home, sot_away, fouls_home, fouls_away, throwins_home, throwins_away, stats_check")
