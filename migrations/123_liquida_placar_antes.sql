@@ -33,4 +33,4 @@ begin
   return coalesce(array_length(v_ids, 1), 0);
 end $$;
 revoke all on function public.settle_match_score(bigint, text) from public, anon, authenticated;
-grant execute on function public.settle_match_score(bigint, text) to service_role;
+grant execute on function public.settle_match_score(bigint, text) to authenticated, service_role;
