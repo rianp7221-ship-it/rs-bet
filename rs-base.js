@@ -226,6 +226,7 @@ RS.pool = async () => {
   const old = RS.$(".pl-modal");
   if (old) old.remove();
   if (!list?.length) { RS.toast("Nenhum bolão aberto agora. Fique de olho!", "info"); return; }
+  list.sort((x, y) => x.done - y.done || new Date(x.starts_at) - new Date(y.starts_at) || y.entry - x.entry);
   const hora = (d) => new Date(d).toLocaleString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
   const logo = (x) => (x ? `<img src="${RS.esc(x)}" alt="" onerror="this.remove()">` : "");
   const card = (p) => {
@@ -257,7 +258,7 @@ RS.pool = async () => {
   };
   const m = RS.modal(`<h3>Bolão</h3>
     <p class="muted small">Acerte o placar exato do jogo (tempo normal). O prêmio é dividido entre quem acertar.
-      Se ninguém acertar, o prêmio acumula para o próximo bolão. As entradas fecham quando o jogo começa.</p>
+      Se ninguém acertar, o prêmio acumula para o próximo bolão do mesmo valor. As entradas fecham quando o jogo começa.</p>
     ${list.map(card).join("")}`);
   m.classList.add("pl-modal");
   m.addEventListener("submit", async (e) => {
