@@ -6,7 +6,7 @@
 import { adminClient, cors, json } from "../_shared/auth.ts";
 import { getProvider, type Markets } from "../_shared/providers.ts";
 import { BK_EXT, bkDone, bkLeague, bkLeagueLogo, bkLines, bkList, bkScore, bkTeamLogo, bkVoid, type List365 } from "../_shared/basket.ts";
-import { adjustMarkets, adjustOdds, capMarkets, capOdds, overCap, type Adjust } from "../_shared/adjust.ts";
+import { adjustMarkets, adjustOdds, capMarkets, capOdds, overCap, shiftOdds, type Adjust } from "../_shared/adjust.ts";
 import { coverage365, type MatchRef, result365, stats365, teamForm365, teams365, type TeamForm } from "../_shared/stats365.ts";
 
 type Odds = { home: number | null; draw?: number | null; away: number | null };
@@ -274,7 +274,7 @@ async function run(req: Request, sb: Admin, body: { mode?: string; leagues?: unk
     ? [...startedBySport.keys()]
     : only ?? (Deno.env.get("ODDS_SPORTS") || feed.defaultSports).split(",").map((s) => s.trim()).filter(Boolean);
   const { data: cfg } = await sb.from("settings").select("key, value, updated_at")
-    .in("key", ["odds_margin_pre", "odds_margin_live", "feed_remaining", "feed_limit", "odds_jump_pct", "odds_adjust", "live_odd_max", "odds_extra_pct", "odd_max", "feed_cache"]);
+    .in("key", ["odds_margin_pre", "odds_margin_live", "feed_remaining", "feed_limit", "odds_jump_pct", "odds_adjust", "live_odd_max", "odds_extra_pct", "odd_max", "feed_cache", "odds_live_pct"]);
   feed.cache?.load(cfg?.find((c) => c.key === "feed_cache")?.value);
   const margin = (k: string) => Number(cfg?.find((c) => c.key === k)?.value ?? 0) || 0;
   // teto por palpite em todos os mercados (odd_max); ao vivo vale o menor entre ele e o live_odd_max
@@ -342,8 +342,8 @@ async function run(req: Request, sb: Admin, body: { mode?: string; leagues?: unk
         if (bridged) { u.markets = undefined; patch.odds_at = patch.synced_at; }
         const co: Record<string, number> = { ...(m.cashout_odds ?? {}) };
         if (u.odds) {
-          // ao vivo: odds da fonte sem o ajuste do Gerenciar odds (igual ao realsports.top), com teto
-          const raw = applyMargin(u.odds, margin("odds_margin_live"));
+          // ao vivo: odds da fonte sem o ajuste do Gerenciar odds, só o % do ao vivo (odds_live_pct), com teto
+          const raw = shiftOdds(applyMargin(u.odds, margin("odds_margin_live")), margin("odds_live_pct"));
           const o = capOdds(raw, liveCap);
           for (const k of Object.keys(co)) if (k.startsWith("1x2:")) delete co[k];
           Object.assign(co, overCap(raw, null, liveCap));
@@ -353,7 +353,7 @@ async function run(req: Request, sb: Admin, body: { mode?: string; leagues?: unk
           patch.odds_at = patch.synced_at; patch.odds_seen_at = patch.synced_at;
         }
         if (u.markets !== undefined) {
-          const raw = marginMarkets(u.markets, margin("odds_margin_live"));
+          const raw = adjustMarkets(marginMarkets(u.markets, margin("odds_margin_live")), null, margin("odds_live_pct"));
           patch.markets = capMarkets(raw, liveCap);
           for (const k of Object.keys(co)) if (!k.startsWith("1x2:")) delete co[k];
           Object.assign(co, overCap(null, raw, liveCap));
@@ -465,20 +465,21 @@ async function run(req: Request, sb: Admin, body: { mode?: string; leagues?: unk
           if (c.length < 3) statCand.set(ev.league, [...c, { home: ev.home, away: ev.away, starts_at: ev.commence_time }]);
         }
         const isLive = new Date(ev.commence_time).getTime() <= now;
-        const odds = isLive ? capOdds(applyMargin(ev.odds, margin("odds_margin_live")), liveCap)
+        const odds = isLive ? capOdds(shiftOdds(applyMargin(ev.odds, margin("odds_margin_live")), margin("odds_live_pct")), liveCap)
           : capOdds(adjustOdds(applyMargin(ev.odds, margin("odds_margin_pre")), adjust), preCap);
         const row = {
           external_id: ext(ev.id), sport: ev.sport, league: ev.league, home: ev.home, away: ev.away,
           starts_at: ev.commence_time, odd_home: odds.home, odd_draw: odds.draw, odd_away: odds.away,
           status: isLive ? "live" : "open",
-          ...(ev.markets !== undefined ? { markets: isLive ? capMarkets(marginMarkets(ev.markets, margin("odds_margin_live")), liveCap)
+          ...(ev.markets !== undefined ? { markets: isLive ? capMarkets(adjustMarkets(marginMarkets(ev.markets, margin("odds_margin_live")), null, margin("odds_live_pct")), liveCap)
             : capMarkets(adjustMarkets(marginMarkets(ev.markets, margin("odds_margin_pre")), adjust, margin("odds_extra_pct")), preCap) } : {}),
           ...(ev.home_logo ? { home_logo: await mirrorLogo(sb, ev.home_logo), away_logo: await mirrorLogo(sb, ev.away_logo), league_logo: await mirrorLogo(sb, ev.league_logo) } : {}),
           synced_at: new Date().toISOString(),
         };
         // feed sem ao vivo (The Odds API): o /odds já traz as odds em jogo
         if (isLive && !feed.live) {
-          const co = overCap(applyMargin(ev.odds, margin("odds_margin_live")), ev.markets ? marginMarkets(ev.markets, margin("odds_margin_live")) : null, liveCap);
+          const co = overCap(shiftOdds(applyMargin(ev.odds, margin("odds_margin_live")), margin("odds_live_pct")),
+            ev.markets ? adjustMarkets(marginMarkets(ev.markets, margin("odds_margin_live")), null, margin("odds_live_pct")) : null, liveCap);
           Object.assign(row, { odds_at: row.synced_at, cashout_odds: Object.keys(co).length ? co : null });
         }
         priced.add(row.external_id);
@@ -557,7 +558,7 @@ async function pool<T>(items: T[], n: number, fn: (x: T) => Promise<void>) {
 
 async function bkCfg(sb: Admin) {
   const { data: cfg } = await sb.from("settings").select("key, value")
-    .in("key", ["odds_margin_pre", "odds_margin_live", "odds_adjust", "odd_max", "live_odd_max", "odds_extra_pct", "odds_jump_pct"]);
+    .in("key", ["odds_margin_pre", "odds_margin_live", "odds_adjust", "odd_max", "live_odd_max", "odds_extra_pct", "odds_jump_pct", "odds_live_pct"]);
   const num = (k: string) => Number(cfg?.find((c) => c.key === k)?.value ?? 0) || 0;
   const preCap = num("odd_max");
   const liveCap = [preCap, num("live_odd_max")].filter((x) => x > 1).reduce((x, y) => Math.min(x, y), Infinity);
@@ -638,7 +639,8 @@ async function runBasketLive(sb: Admin): Promise<Response> {
       }
       const lockedUntil = Date.parse(m.suspended_until ?? "") || 0;
       if (odds) {
-        const raw = applyMargin(odds, num("odds_margin_live")), rawMk = marginMarkets(markets, num("odds_margin_live"));
+        const raw = shiftOdds(applyMargin(odds, num("odds_margin_live")), num("odds_live_pct"));
+        const rawMk = adjustMarkets(marginMarkets(markets, num("odds_margin_live")), null, num("odds_live_pct"));
         const o = capOdds(raw, liveCap);
         const seen = Date.parse(m.odds_seen_at ?? "") || 0;
         const jumped = Date.now() - seen < 20_000 && oddsJump(m, o, num("odds_jump_pct"));
