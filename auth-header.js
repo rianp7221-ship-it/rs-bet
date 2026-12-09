@@ -329,7 +329,7 @@
     <b class="${t.amount >= 0 ? "pos" : "neg"}">${RS.money(t.amount)}</b></div>`;
   const TABS = { overview: ["grid", "Visão geral"], tx: ["card", "Transações"], data: ["user", "Dados pessoais"], security: ["key", "Login & Segurança"],
     betcfg: ["receipt", "Configurações de apostas"], limits: ["lock", "Proteção do jogador"], kyc: ["id", "Processo de verificação"], bonus: ["gift", "Bônus"], privacy: ["lock", "Privacidade"] };
-  const TX_NAME = { deposit: "Depósito", withdraw: "Saque", bet: "Aposta", win: "Prêmio", cashout: "Cash out", casino_bet: "Aposta cassino", casino_win: "Prêmio cassino", adjust: "Ajuste", bonus: "Bônus", bet_refund: "Reembolso" };
+  const TX_NAME = { deposit: "Depósito", withdraw: "Saque", bet: "Aposta", win: "Prêmio", cashout: "Cash out", casino_bet: "Aposta cassino", casino_win: "Prêmio cassino", adjust: "Ajuste", bonus: "Bônus", bet_refund: "Reembolso", pool: "Bolão", pool_win: "Prêmio bolão", pool_refund: "Bolão devolvido" };
   const txCard = (t) => `<div class="tx-card">
       <div class="tx-h"><span class="tx-ic ${t.amount >= 0 ? "in" : "out"}">${RS.icon(t.amount >= 0 ? "wallet" : "back")}</span>
         <div><b>${TX_NAME[t.type] || RS.esc(t.type)}</b><small>${t.type === "deposit" || t.type === "withdraw" ? "Pix" : RS.esc(t.description || "")}</small></div>
@@ -381,7 +381,7 @@
           <div class="tx-filters"><select class="input" id="tx-days"><option value="7">Últimos 7 dias</option><option value="30" selected>Últimos 30 dias</option>
             <option value="90">Últimos 90 dias</option><option value="365">Últimos 12 meses</option></select>
             <select class="input" id="tx-type"><option value="">Todos os tipos</option><option value="deposit">Depósitos</option><option value="withdraw">Saques</option>
-            <option value="bet,win,cashout">Apostas esportivas</option><option value="casino_bet,casino_win">Cassino</option><option value="bonus,adjust">Bônus e ajustes</option></select></div>
+            <option value="bet,win,cashout">Apostas esportivas</option><option value="pool,pool_win,pool_refund">Bolão</option><option value="casino_bet,casino_win">Cassino</option><option value="bonus,adjust">Bônus e ajustes</option></select></div>
           <div id="tx-list"><p class="muted">Carregando…</p></div>`;
         const list = async () => {
           const id = RS.$("#tx-q", body).value.replace(/\D/g, ""), types = RS.$("#tx-type", body).value;

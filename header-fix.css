@@ -171,4 +171,8 @@
 .rank-banner .gb-ic svg { width: 26px; height: 26px; }
 .rank-banner .gb-t small em { font-style: normal; font-weight: 900; }
 .rank-banner .gb-go { color: #9a5400; }
+.pool-banner { background: linear-gradient(135deg, #1e6bff, #0b3aa8 60%, #06205e); box-shadow: 0 6px 18px rgba(30,107,255,.4); }
+.pool-banner .gb-ic svg { width: 26px; height: 26px; }
+.pool-banner .gb-t small em { font-style: normal; font-weight: 900; color: #ffd34d; }
+.pool-banner .gb-go { color: #0b3aa8; }
 .lnav a.nav-group, .nav-group { color: #1fa855 !important; font-weight: 700; }

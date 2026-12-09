@@ -65,6 +65,7 @@
     { id: "casino", t: "Cassino", ic: "dice", p: "casino.view", run: () => window.RSmods.casino() },
     { id: "bonus", t: "Bônus e marketing", ic: "gift", p: "bonus.view", run: () => window.RSmods.bonus() },
     { id: "sports", t: "Apostas e jogos", ic: "receipt", p: "sports.view", run: () => window.RSmods.sports() },
+    { id: "pool", t: "Bolão", ic: "ball", p: "sports.view", run: () => window.RSmods.pool() },
     { id: "art", t: "Gerar arte", ic: "share", p: "sports.view", run: () => window.RSmods.art() },
     { id: "staff", t: "Equipe e acessos", ic: "key", p: "staff.manage", run: staff },
     { id: "feedback", t: "Sugestões", ic: "msg", p: "users.view", run: feedback },

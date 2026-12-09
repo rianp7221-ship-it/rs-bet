@@ -1,0 +1,81 @@
+// =====================================================
+//  admin-pool.js — Admin → Bolão: escolhe o jogo e o valor; o site apura sozinho no fim do jogo
+// =====================================================
+(() => {
+  const esc = RS.esc, M = RS.money, main = () => RS.$("#adm-main");
+  const ST = { open: ["Aberto", "b-pending"], settled: ["Apurado", "b-done"], canceled: ["Cancelado", "b-canceled"] };
+  const when = (d) => new Date(d).toLocaleString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+
+  async function pool() {
+    const { can, act, ask, table, head } = window.RSadmin;
+    const manage = can("sports.manage");
+    main().innerHTML = head("Bolão") + (manage ? `<div class="panel" style="margin-bottom:12px">
+        <p class="muted small" style="margin:0 0 8px">Escolha o jogo e o valor da entrada. O cliente chuta o placar exato; o prêmio é o arrecadado menos a parte da banca
+          (Configurações → pool_house_pct) e é dividido entre quem acertar. Ninguém acertou: acumula para o próximo bolão do mesmo valor.
+          Jogo cancelado: as entradas voltam para o saldo.</p>
+        <div class="filters" style="margin:0">
+          <input class="input" id="pl-q" placeholder="Buscar time ou liga" style="min-width:200px">
+          <select class="input" id="pl-match" style="min-width:280px;max-width:100%"><option value="">Carregando jogos…</option></select>
+          <select class="input" id="pl-entry"><option value="10">Entrada R$ 10</option><option value="20">Entrada R$ 20</option><option value="both">R$ 10 e R$ 20</option></select>
+          <button class="btn btn-primary" id="pl-new">Criar bolão</button>
+        </div></div>` : "") + `<div id="pl-jack"></div><div id="pl-list"></div>`;
+
+    let games = [];
+    const fill = () => {
+      const q = (RS.$("#pl-q")?.value || "").trim().toLowerCase();
+      const rows = games.filter((g) => !q || `${g.home} ${g.away} ${g.league}`.toLowerCase().includes(q)).slice(0, 300);
+      RS.$("#pl-match").innerHTML = rows.length ? rows.map((g) => `<option value="${g.id}">${when(g.starts_at)} · ${esc(g.home)} x ${esc(g.away)} · ${esc(g.league)}</option>`).join("")
+        : `<option value="">Nenhum jogo encontrado</option>`;
+    };
+    if (manage) {
+      const { data } = await sb.from("matches").select("id,home,away,league,starts_at").eq("status", "open")
+        .gt("starts_at", new Date(Date.now() + 6 * 60e3).toISOString()).order("starts_at").limit(1000);
+      games = data || [];
+      fill();
+      RS.$("#pl-q").oninput = fill;
+      RS.$("#pl-new").onclick = async () => {
+        const id = +RS.$("#pl-match").value, v = RS.$("#pl-entry").value, g = games.find((x) => x.id === id);
+        if (!g) return RS.toast("Escolha o jogo", "error");
+        const vals = v === "both" ? [10, 20] : [+v];
+        if (!confirm(`Criar bolão ${vals.map((x) => M(x)).join(" e ")} para ${g.home} x ${g.away}?`)) return;
+        for (const e of vals) await act("admin_pool_create", { p_match: id, p_entry: e }, `Bolão de ${M(e)} criado`);
+        load();
+      };
+    }
+
+    async function load() {
+      const r = await RS.rpc("admin_pools").catch((e) => { RS.toast(e.message, "error"); return []; });
+      const jack = r.length && r[r.length - 1].jackpot ? r.pop().jackpot : {};
+      const j = Object.entries(jack);
+      RS.$("#pl-jack").innerHTML = j.length ? `<p class="small" style="margin:0 0 8px">Acumulado esperando o próximo bolão: ${j.map(([e, a]) => `<b>${M(a)}</b> (entrada ${M(e)})`).join(" · ")}</p>` : "";
+      RS.$("#pl-list").innerHTML = table(["#", "Jogo", "Entrada", "Palpites", "Arrecadado", "Prêmio", "Banca", "Status", ""], r.map((p) => [
+        p.id, `<b>${esc(p.home)} x ${esc(p.away)}</b><br><small>${esc(p.league || "")} · ${when(p.starts_at)}</small>`,
+        M(p.entry), `${p.entries}<br><small>${p.players} cliente(s)</small>`, M(p.collected),
+        `${M(p.prize)}${p.carry > 0 ? `<br><small>acumulado ${M(p.carry)}</small>` : ""}`, M(p.house),
+        `<span class="badge ${ST[p.status][1]}">${ST[p.status][0]}</span>${p.status === "settled" ? `<br><small>${p.score_home} x ${p.score_away} · ${p.winners
+          ? `${p.winners} acerto(s), ${M(p.prize_each)} cada` : "ninguém acertou (acumulou)"}</small>` : ""}`,
+        `<button class="btn sm btn-outline" data-see="${p.id}">Palpites</button>` + (manage && p.status === "open" ? ` <button class="btn sm" data-cancel="${p.id}">Cancelar</button>` : "")]),
+        "Nenhum bolão criado ainda.");
+      RS.$("#pl-list").onclick = async (e) => {
+        const see = e.target.closest("[data-see]"), cc = e.target.closest("[data-cancel]");
+        if (see) {
+          const p = r.find((x) => x.id === +see.dataset.see), rows = await RS.rpc("admin_pool_entries", { p_pool: p.id }).catch(() => []);
+          const cnt = {};
+          rows.forEach((x) => { const k = `${x.h} x ${x.a}`; cnt[k] = (cnt[k] || 0) + 1; });
+          const pm = RS.modal(`<h3>Palpites · ${esc(p.home)} x ${esc(p.away)} (${M(p.entry)})</h3>
+            <p class="small">${Object.entries(cnt).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<b>${k}</b>: ${n}`).join(" · ") || "Nenhum palpite ainda."}</p>
+            ${table(["Cliente", "Palpite", "Prêmio", "Hora"], rows.map((x) => [`<a href="#" data-open-user="${x.user_id}">${esc(x.name)}</a><br><small>${esc(x.email || "")}</small>`,
+              `<b>${x.h} x ${x.a}</b>`, x.prize > 0 ? M(x.prize) : "", RS.date(x.at)]), "Nenhum palpite ainda.")}`);
+          pm.addEventListener("click", (ev) => { if (ev.target.closest("[data-open-user]")) pm.remove(); });
+        }
+        if (cc) {
+          const f = await ask("Cancelar bolão e devolver as entradas", [{ name: "reason", label: "Motivo (o cliente vê no aviso)", required: true }], "Cancelar e devolver");
+          if (f && await act("admin_pool_cancel", { p_pool: +cc.dataset.cancel, p_reason: f.reason }, "Bolão cancelado e entradas devolvidas")) load();
+        }
+      };
+    }
+    load();
+  }
+
+  window.RSmods = Object.assign(window.RSmods || {}, { pool });
+})();

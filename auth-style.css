@@ -1031,6 +1031,27 @@ body.on-casino .bottom-nav a.bn-cz.active { color: #ff7a1a; }
 .rk-list li.rk-me { background: #fff1e6; outline: 2px solid #ff5a00; }
 .rk-pos { font-style: normal; font-weight: 900; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: #dde0e8; font-size: 12px; }
 .rk-p1 { background: #ffd34d; } .rk-p2 { background: #d7dbe3; } .rk-p3 { background: #e9a46a; }
+.pl-card { border: 1px solid #e3e6ee; border-radius: 14px; padding: 12px; margin: 0 0 12px; background: #fff; }
+.pl-card.pl-done { background: #f7f8fb; }
+.pl-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; color: #6b7280; }
+.pl-tag { font-style: normal; font-weight: 800; color: #0b3aa8; background: #e8efff; border-radius: 999px; padding: 3px 9px; white-space: nowrap; }
+.pl-match { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; margin: 10px 0; font-weight: 800; font-size: 15px; }
+.pl-match span { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.pl-match span:first-child { justify-content: flex-end; text-align: right; }
+.pl-match img { width: 26px; height: 26px; object-fit: contain; flex: none; }
+.pl-match em { font-style: normal; color: #9aa1ad; }
+.pl-prize { text-align: center; background: linear-gradient(135deg, #1e6bff, #0b3aa8); color: #fff; border-radius: 12px; padding: 8px; display: grid; gap: 2px; }
+.pl-prize b { font-size: 24px; font-weight: 900; color: #ffd34d; }
+.pl-prize small { font-size: 12px; opacity: .9; }
+.pl-form { display: grid; grid-template-columns: 1fr 64px auto 64px 1fr; align-items: center; gap: 8px; margin-top: 10px; }
+.pl-form .input:first-child { grid-column: 2; }
+.pl-form .input { text-align: center; font-size: 18px; font-weight: 800; padding: 8px 4px; margin: 0; }
+.pl-form span { font-weight: 800; color: #6b7280; }
+.pl-form .btn { grid-column: 1 / -1; width: 100%; }
+.pl-mine { margin: 10px 0 0 !important; font-size: 13px; }
+.pl-mine b { display: inline-block; background: #eef0f5; border-radius: 6px; padding: 2px 7px; margin: 2px 2px 0 0; }
+.pl-mine b.pl-hit { background: #d9f7e6; color: #0b8a4a; }
+.pl-res { margin: 10px 0 0 !important; font-size: 13px; text-align: center; }
 .rk-last-t { margin: 0 0 6px !important; font-weight: 700; }
 .pt-refer { --pt-bg: linear-gradient(150deg, #1fbf6d, #0b6b3a 60%, #062a17); --pt-g: rgba(198,255,107,.3); }
 .pt-art-ic { right: -10px; top: 18px; transform: rotate(-12deg); opacity: .9; }
