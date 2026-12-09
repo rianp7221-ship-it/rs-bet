@@ -144,9 +144,11 @@ async function statsStable(sb: any, m: Started): Promise<boolean> {
   return false;
 }
 async function settleFinished(sb: any, feed: { corners?: (id: string) => Promise<FeedStats | null> }, m: Started, fixture: string, result: string): Promise<{ error?: string; waiting?: boolean }> {
-  if (m.suspend_reason === STATS_WAIT && Date.parse(m.suspended_until ?? "") > Date.now()) return { waiting: true };
-  if (!(await saveStats(sb, feed, m, fixture))) { if (await waitStats(sb, m)) return { waiting: true }; }
-  else if ((await needsStats(sb, m)) && !(await statsStable(sb, m))) return { waiting: true };
+  // enquanto espera as estatísticas, os mercados de placar já pagam
+  const wait = async () => { await sb.rpc("settle_match_score", { p_match: m.id, p_result: result }); return { waiting: true }; };
+  if (m.suspend_reason === STATS_WAIT && Date.parse(m.suspended_until ?? "") > Date.now()) return wait();
+  if (!(await saveStats(sb, feed, m, fixture))) { if (await waitStats(sb, m)) return wait(); }
+  else if ((await needsStats(sb, m)) && !(await statsStable(sb, m))) return wait();
   const { error } = await sb.rpc("settle_match", { p_match: m.id, p_result: result });
   return { error: error?.message };
 }
