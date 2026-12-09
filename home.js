@@ -198,7 +198,7 @@
     if (!el || !list?.length) return;
     const open = list.filter((p) => p.can_join), live = list.filter((p) => !p.done && !p.can_join), show = open.length ? open : live;
     if (!show.length) return;
-    const p = show.reduce((a, b) => (b.prize > a.prize ? b : a)), same = show.filter((x) => x.match_id === p.match_id);
+    const p = show.reduce((a, b) => (b.prize > a.prize ? b : a)), same = show.filter((x) => x.match_id === p.match_id).sort((x, y) => y.entry - x.entry);
     const entradas = [...new Set(same.map((x) => RS.money(x.entry)))].join(" ou ");
     const logo = (src, name) => src ? `<img src="${RS.esc(src)}" alt="" loading="lazy">` : `<em>${RS.esc(name.slice(0, 3).toUpperCase())}</em>`;
     el.innerHTML = `<span class="gb-art pb-art" aria-hidden="true">${logo(p.home_logo, p.home)}<i>x</i>${logo(p.away_logo, p.away)}</span>

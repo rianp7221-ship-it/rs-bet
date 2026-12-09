@@ -226,6 +226,7 @@ RS.pool = async () => {
   const old = RS.$(".pl-modal");
   if (old) old.remove();
   if (!list?.length) { RS.toast("Nenhum bolão aberto agora. Fique de olho!", "info"); return; }
+  list.sort((x, y) => x.done - y.done || new Date(x.starts_at) - new Date(y.starts_at) || y.entry - x.entry);
   const hora = (d) => new Date(d).toLocaleString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
   const logo = (x) => (x ? `<img src="${RS.esc(x)}" alt="" onerror="this.remove()">` : "");
   const card = (p) => {
