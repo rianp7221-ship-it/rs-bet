@@ -220,6 +220,65 @@ RS.ranking = async () => {
   RS.$("#rk-inv", m).onclick = () => { m.remove(); RS.refer(); };
 };
 
+// bolão de placar exato: 1 jogo por bolão, entrada fixa, prêmio dividido entre quem acertar
+RS.pool = async () => {
+  const [list, u] = await Promise.all([RS.rpc("pools_list").catch(() => null), RS.user()]);
+  const old = RS.$(".pl-modal");
+  if (old) old.remove();
+  if (!list?.length) { RS.toast("Nenhum bolão aberto agora. Fique de olho!", "info"); return; }
+  const hora = (d) => new Date(d).toLocaleString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  const logo = (x) => (x ? `<img src="${RS.esc(x)}" alt="" onerror="this.remove()">` : "");
+  const card = (p) => {
+    const mine = p.mine.length ? `<p class="pl-mine">Seus palpites: ${p.mine.map((m) => `<b class="${m.prize > 0 ? "pl-hit" : ""}">${m.h} x ${m.a}</b>`).join(" ")}</p>` : "";
+    let foot;
+    if (p.can_join) {
+      foot = u ? `<form class="pl-form" data-pool="${p.id}">
+          <input class="input" name="h" type="number" inputmode="numeric" min="0" max="20" required placeholder="0" aria-label="Gols ${RS.esc(p.home)}">
+          <span>x</span>
+          <input class="input" name="a" type="number" inputmode="numeric" min="0" max="20" required placeholder="0" aria-label="Gols ${RS.esc(p.away)}">
+          <button class="btn btn-green">Entrar por ${RS.money(p.entry)}</button></form>
+          ${p.mine.length ? `<p class="muted small">Você pode dar até ${p.max_entries} palpites diferentes.</p>` : ""}`
+        : `<a class="btn btn-green w-full" href="login.html">Entrar para participar</a>`;
+    } else if (p.status === "settled") {
+      foot = `<p class="pl-res">Placar final <b>${p.score_home} x ${p.score_away}</b> · ${p.winners
+        ? `${p.winners} ${p.winners === 1 ? "palpite certo" : "palpites certos"}, ${RS.money(p.prize_each)} cada${p.winner_names?.length ? `<br><small>Ganhadores: ${p.winner_names.map(RS.esc).join(", ")}</small>` : ""}`
+        : "ninguém acertou, o prêmio acumulou para o próximo bolão"}</p>`;
+    } else if (p.status === "canceled") {
+      foot = `<p class="pl-res">Bolão cancelado. As entradas voltaram para o saldo.</p>`;
+    } else {
+      foot = `<p class="pl-res">Entradas encerradas${p.m_status === "live" && p.live_home != null ? ` · ao vivo <b>${p.live_home} x ${p.live_away}</b>` : " · aguardando o fim do jogo"}</p>`;
+    }
+    return `<div class="pl-card${p.done ? " pl-done" : ""}">
+      <div class="pl-top"><small>${RS.esc(p.league || "")} · ${hora(p.starts_at)}</small><i class="pl-tag">Entrada ${RS.money(p.entry)}</i></div>
+      <div class="pl-match"><span>${logo(p.home_logo)}${RS.esc(p.home)}</span><em>x</em><span>${RS.esc(p.away)}${logo(p.away_logo)}</span></div>
+      <div class="pl-prize"><small>${p.status === "settled" ? "Prêmio" : "Prêmio atual"}${p.carry > 0 ? " (com acumulado)" : ""}</small><b>${RS.money(p.prize)}</b>
+        <small>${p.players} ${p.players === 1 ? "participante" : "participantes"} · ${p.entries} ${p.entries === 1 ? "palpite" : "palpites"}</small></div>
+      ${mine}${foot}</div>`;
+  };
+  const pct = 100 - Number(list[0].house_pct || 30);
+  const m = RS.modal(`<h3>Bolão</h3>
+    <p class="muted small">Acerte o placar exato do jogo (tempo normal). ${pct}% de tudo que entrar vira prêmio, dividido entre quem acertar.
+      Se ninguém acertar, o prêmio acumula para o próximo bolão. As entradas fecham quando o jogo começa.</p>
+    ${list.map(card).join("")}`);
+  m.classList.add("pl-modal");
+  m.addEventListener("submit", async (e) => {
+    const f = e.target.closest(".pl-form");
+    if (!f) return;
+    e.preventDefault();
+    const p = list.find((x) => x.id === +f.dataset.pool), h = +f.h.value, a = +f.a.value;
+    if (!p || !(h >= 0 && h <= 20 && a >= 0 && a <= 20)) return;
+    if (!confirm(`Confirmar palpite ${p.home} ${h} x ${a} ${p.away} por ${RS.money(p.entry)}?`)) return;
+    const btn = RS.$("button", f);
+    btn.disabled = true;
+    try {
+      await RS.rpc("pool_join", { p_pool: p.id, p_home: h, p_away: a });
+      RS.toast(`Palpite ${h} x ${a} registrado. Boa sorte!`, "ok");
+      RS.refreshBalance();
+      RS.pool();
+    } catch (err) { RS.toast(err.message, "error"); btn.disabled = false; }
+  });
+};
+
 // guarda indicação (?ref=) e afiliado (?aff=) para enviar no cadastro
 (() => {
   const q = new URLSearchParams(location.search);

@@ -47,7 +47,7 @@
           ${b.cta ? `<span class="pt-pill">${RS.esc(b.cta)}</span>` : ""}</span></a>`).join("")}</div>`);
       const ps = RS.$("#pc-strip"), cz = RS.$(".pt-casino", ps);
       if (cz) cz.insertAdjacentHTML("afterend", refer); else ps.insertAdjacentHTML("beforeend", refer);
-      wheelSub(); loadTop(); casinoArt(); referCard(); rankCard();
+      wheelSub(); loadTop(); casinoArt(); referCard(); rankCard(); poolCard();
     })();
     document.addEventListener("click", (e) => { if (e.target.closest("#pc-strip [data-promo-dep]")) { e.preventDefault(); document.dispatchEvent(new Event("rs:deposit")); } });
     strip.addEventListener("click", (e) => { if (e.target.closest("[data-promo-dep]")) { e.preventDefault(); document.dispatchEvent(new Event("rs:deposit")); } });
@@ -189,6 +189,20 @@
         : "Convide amigos e ganhe freebet"}</small></span><span class="gb-go">Ver ranking</span>`;
     el.classList.remove("hidden");
   }
+  async function poolCard() {
+    const list = await RS.rpc("pools_list").catch(() => null), el = RS.$("#pool-banner");
+    if (!el || !list?.length) return;
+    const open = list.filter((p) => p.can_join), live = list.filter((p) => !p.done && !p.can_join), show = open.length ? open : live;
+    if (!show.length) return;
+    const p = show.reduce((a, b) => (b.prize > a.prize ? b : a)), same = show.filter((x) => x.match_id === p.match_id);
+    const entradas = [...new Set(same.map((x) => RS.money(x.entry)))].join(" ou ");
+    el.innerHTML = `<span class="gb-ic">${RS.icon("ball")}</span>
+      <span class="gb-t"><b>Bolão ${RS.esc(p.home)} x ${RS.esc(p.away)}</b>
+      <small>Prêmio <em>${RS.money(p.prize)}</em>${p.carry > 0 ? " · acumulado" : ""} · ${open.length ? `entrada ${entradas}` : "em andamento"}</small></span>
+      <span class="gb-go">${open.length ? "Dar palpite" : "Ver bolão"}</span>`;
+    el.classList.remove("hidden");
+  }
+  if (/[?&]bolao\b/.test(location.search)) setTimeout(() => RS.pool(), 300);
   let topPick = null;
   async function loadTop() {
     topPick = await RS.rpc("top_pick_today").catch(() => null);
@@ -209,6 +223,7 @@
     if (e.target.closest("#pc-strip [data-wheel]")) { e.preventDefault(); openWheel(); return; }
     if (e.target.closest("#pc-strip [data-refer]")) { e.preventDefault(); RS.refer(); return; }
     if (e.target.closest("#rank-banner")) { e.preventDefault(); RS.ranking(); return; }
+    if (e.target.closest("#pool-banner")) { e.preventDefault(); RS.pool(); return; }
     if (e.target.closest("#pc-top") && topPick) {
       e.preventDefault();
       if (!window.RSsports?.add([{ id: topPick.match, pick: topPick.pick, market: topPick.market }])) RS.toast("Esse jogo não está disponível agora.", "error");
