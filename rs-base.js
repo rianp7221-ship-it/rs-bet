@@ -257,7 +257,7 @@ RS.pool = async () => {
   };
   const m = RS.modal(`<h3>Bolão</h3>
     <p class="muted small">Acerte o placar exato do jogo (tempo normal). O prêmio é dividido entre quem acertar.
-      Se ninguém acertar, o prêmio acumula para o próximo bolão. As entradas fecham quando o jogo começa.</p>
+      Se ninguém acertar, o prêmio acumula para o próximo bolão do mesmo valor. As entradas fecham quando o jogo começa.</p>
     ${list.map(card).join("")}`);
   m.classList.add("pl-modal");
   m.addEventListener("submit", async (e) => {

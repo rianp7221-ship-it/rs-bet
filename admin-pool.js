@@ -16,7 +16,7 @@
         <div class="filters" style="margin:0">
           <input class="input" id="pl-q" placeholder="Buscar time ou liga" style="min-width:200px">
           <select class="input" id="pl-match" style="min-width:280px;max-width:100%"><option value="">Carregando jogos…</option></select>
-          <select class="input" id="pl-entry"><option value="10">Entrada R$ 10</option><option value="20">Entrada R$ 20</option><option value="both">R$ 10 e R$ 20</option></select>
+          <select class="input" id="pl-entry"><option value="5">Entrada R$ 5</option><option value="10">Entrada R$ 10</option><option value="20">Entrada R$ 20</option><option value="all">R$ 5, R$ 10 e R$ 20</option></select>
           <button class="btn btn-primary" id="pl-new">Criar bolão</button>
         </div></div>` : "") + `<div id="pl-jack"></div><div id="pl-list"></div>`;
 
@@ -36,7 +36,7 @@
       RS.$("#pl-new").onclick = async () => {
         const id = +RS.$("#pl-match").value, v = RS.$("#pl-entry").value, g = games.find((x) => x.id === id);
         if (!g) return RS.toast("Escolha o jogo", "error");
-        const vals = v === "both" ? [10, 20] : [+v];
+        const vals = v === "all" ? [5, 10, 20] : [+v];
         if (!confirm(`Criar bolão ${vals.map((x) => M(x)).join(" e ")} para ${g.home} x ${g.away}?`)) return;
         for (const e of vals) await act("admin_pool_create", { p_match: id, p_entry: e }, `Bolão de ${M(e)} criado`);
         load();
