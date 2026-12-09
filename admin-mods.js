@@ -359,7 +359,7 @@
       ["dc", "Chance Dupla", [["1x", "Casa ou empate"], ["12", "Casa ou fora"], ["x2", "Empate ou fora"]]],
       ["dnb", "Empate anula aposta", [["home", "Casa"], ["away", "Fora"]]],
       ["btts", "Ambas as equipes marcam", [["yes", "Sim"], ["no", "Não"]]],
-      ...["1,5", "2,5", "3,5"].map((l) => [`ou${l.replace(",", "")}`, `Total de gols ${l}`, [["over", `Mais de ${l}`], ["under", `Menos de ${l}`]]])];
+      ...["0,5", "1,5", "2,5", "3,5", "4,5", "5,5"].map((l) => [`ou${l.replace(",", "")}`, `Total de gols ${l}`, [["over", `Mais de ${l}`], ["under", `Menos de ${l}`]]])];
     let oaMk = "1x2";
     async function oddsAdjust() {
       const box = RS.$("#sp-odds");

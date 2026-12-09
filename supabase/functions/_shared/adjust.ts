@@ -24,6 +24,14 @@ export function adjustMarkets(mk: Markets | null | undefined, a: Adjust | null |
     [k, Object.fromEntries(Object.entries(o).map(([p, x]) => [p, scale(x, factor(a, k, p, def)) as number]))]));
 }
 
+// % fixo em todos os palpites (settings.odds_live_pct no ao vivo; -5 = 5% menor)
+export function shiftOdds<T extends { home?: number | null; draw?: number | null; away?: number | null }>(o: T, pct: number): T {
+  if (!pct) return o;
+  const out = { ...o };
+  for (const k of ["home", "draw", "away"] as const) if (o[k] != null) out[k] = scale(o[k], 1 + pct / 100) as T[typeof k];
+  return out;
+}
+
 // teto das odds (settings.odd_max / live_odd_max; 0 = sem teto)
 const cap = (x: number | null | undefined, max: number) => (x && max > 1 && x > max ? max : x ?? null);
 export function capOdds<T extends { home?: number | null; draw?: number | null; away?: number | null }>(o: T, max: number): T {
