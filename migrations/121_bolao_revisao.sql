@@ -1,5 +1,5 @@
 -- Bolão (revisão): entradas do bolão contam no limite diário de perda; e-mail dos palpites só para quem vê usuários;
--- acumulado sem corrida com a criação do próximo bolão; jogo cancelado devolve na hora; placar só vale se bater com o resultado.
+-- acumulado sem corrida com a criação do próximo bolão (trava única, sempre antes das linhas de pools); jogo cancelado devolve na hora; placar só vale se bater com o resultado.
 CREATE OR REPLACE FUNCTION public._check_play(p_user uuid, p_stake numeric)
  RETURNS void
  LANGUAGE plpgsql
@@ -28,7 +28,7 @@ language plpgsql security definer set search_path = public as $$
 declare v_id bigint;
 begin
   if coalesce(p_amount, 0) <= 0 then return null; end if;
-  perform pg_advisory_xact_lock(hashtext('pool-carry:' || p_entry));
+  perform pg_advisory_xact_lock(hashtext('pool-carry'));
   select id into v_id from public.pools where status = 'open' and entry = p_entry and starts_at > now() and id <> coalesce(p_except, 0)
    order by starts_at limit 1 for update;
   if v_id is not null then
@@ -52,7 +52,7 @@ begin
   if exists (select 1 from public.pools where match_id = m.id and entry = p_entry and status = 'open') then
     raise exception 'Já existe um bolão de R$ % para esse jogo', p_entry;
   end if;
-  perform pg_advisory_xact_lock(hashtext('pool-carry:' || p_entry));
+  perform pg_advisory_xact_lock(hashtext('pool-carry'));
   delete from public.pool_jackpot where entry = p_entry returning amount into v_carry;
   insert into public.pools (match_id, home, away, league, starts_at, home_logo, away_logo, entry, house_pct, carry, created_by)
   values (m.id, m.home, m.away, m.league, m.starts_at, m.home_logo, m.away_logo, p_entry,
@@ -77,6 +77,7 @@ language plpgsql security definer set search_path = public as $$
 declare p public.pools; m public.matches; e record; v_n int := 0; v_win int; v_prize numeric; v_each numeric; v_to bigint;
   v_title text; v_body text;
 begin
+  perform pg_advisory_xact_lock(hashtext('pool-carry'));
   for p in select * from public.pools x where status = 'open'
              and (starts_at < now() or exists (select 1 from public.matches mm where mm.id = x.match_id and mm.status = 'canceled'))
            order by id for update skip locked loop
@@ -117,6 +118,20 @@ begin
     v_n := v_n + 1;
   end loop;
   if v_n > 0 then perform public._call_push_send(); end if;
+  return v_n;
+end $$;
+
+create or replace function public.admin_pool_cancel(p_pool bigint, p_reason text) returns int
+language plpgsql security definer set search_path = public as $$
+declare v_n int;
+begin
+  perform public._require_perm('sports.manage');
+  if length(coalesce(trim(p_reason), '')) < 3 then raise exception 'Escreva o motivo'; end if;
+  -- trava única do acumulado, sempre antes das linhas de pools (mesma ordem da apuração e da criação)
+  perform pg_advisory_xact_lock(hashtext('pool-carry'));
+  if not exists (select 1 from public.pools where id = p_pool and status = 'open') then raise exception 'Esse bolão não está aberto'; end if;
+  v_n := public._pool_refund(p_pool, trim(p_reason));
+  perform public._audit('pool.cancel', 'pool', p_pool::text, trim(p_reason), null, jsonb_build_object('refunds', v_n));
   return v_n;
 end $$;
 
