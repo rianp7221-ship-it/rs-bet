@@ -182,11 +182,15 @@
     const r = await RS.rpc("referral_ranking").catch(() => null), el = RS.$("#rank-banner");
     if (!el || !r) return;
     const lead = r.top[0], pr = r.prizes || [];
-    el.innerHTML = `<span class="gb-ic">${RS.icon("star")}</span>
-      <span class="gb-t"><b>Ranking da semana${pr[0] ? `: até ${RS.money(pr[0])}` : ""}</b>
+    el.innerHTML = `<span class="gb-art rk-art" aria-hidden="true"><svg class="rk-m2" viewBox="0 0 32 32"><path d="M10 2h5l3 9h-5zM22 2h-5l-3 9h5z" fill="#1e6bff"/><circle cx="16" cy="20" r="10" fill="#e3e6ee" stroke="#5a3200" stroke-width="2"/><text x="16" y="25" text-anchor="middle" font-size="13" font-weight="900" fill="#5a3200" font-family="Arial">2</text></svg><svg class="rk-cup" viewBox="0 0 64 64"><defs><linearGradient id="rkg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6c2"/><stop offset=".45" stop-color="#ffd23f"/><stop offset="1" stop-color="#d98a00"/></linearGradient></defs>
+        <path d="M18 8h28v14c0 9-6 16-14 16s-14-7-14-16z" fill="url(#rkg)" stroke="#7a4300" stroke-width="2.5"/>
+        <path d="M18 13H9c0 9 4 14 10 15M46 13h9c0 9-4 14-10 15" fill="none" stroke="#7a4300" stroke-width="3" stroke-linecap="round"/>
+        <path d="M28 38h8v8h-8z" fill="#d98a00" stroke="#7a4300" stroke-width="2.5"/><rect x="20" y="46" width="24" height="9" rx="2" fill="#5a3200"/>
+        <path d="M32 14l2.4 5 5.4.6-4 3.7 1.1 5.4L32 26l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6z" fill="#fff"/></svg><svg class="rk-m3" viewBox="0 0 32 32"><path d="M10 2h5l3 9h-5zM22 2h-5l-3 9h5z" fill="#1e6bff"/><circle cx="16" cy="20" r="10" fill="#e3a35c" stroke="#5a3200" stroke-width="2"/><text x="16" y="25" text-anchor="middle" font-size="13" font-weight="900" fill="#5a3200" font-family="Arial">3</text></svg></span>
+      <span class="gb-t"><span class="gb-chip">Ranking da semana</span><b>${pr[0] ? `Até R$ ${Math.round(pr[0])} em freebet` : "Convide e ganhe freebet"}</b>
       <small>${r.me ? `Você está em <em>${r.me.pos}º</em> com ${r.me.friends} ${r.me.friends === 1 ? "amigo" : "amigos"}`
         : lead ? `Líder: ${RS.esc(lead.name)} com ${lead.friends} ${lead.friends === 1 ? "amigo" : "amigos"}`
-        : "Convide amigos e ganhe freebet"}</small></span><span class="gb-go">Ver ranking</span>`;
+        : "Os 3 que mais convidarem ganham"}</small></span><span class="gb-go gb-arrow" aria-label="Ver ranking">›</span>`;
     el.classList.remove("hidden");
   }
   async function poolCard() {
@@ -196,10 +200,11 @@
     if (!show.length) return;
     const p = show.reduce((a, b) => (b.prize > a.prize ? b : a)), same = show.filter((x) => x.match_id === p.match_id);
     const entradas = [...new Set(same.map((x) => RS.money(x.entry)))].join(" ou ");
-    el.innerHTML = `<span class="gb-ic">${RS.icon("ball")}</span>
-      <span class="gb-t"><b>Bolão ${RS.esc(p.home)} x ${RS.esc(p.away)}</b>
+    const logo = (src, name) => src ? `<img src="${RS.esc(src)}" alt="" loading="lazy">` : `<em>${RS.esc(name.slice(0, 3).toUpperCase())}</em>`;
+    el.innerHTML = `<span class="gb-art pb-art" aria-hidden="true">${logo(p.home_logo, p.home)}<i>x</i>${logo(p.away_logo, p.away)}</span>
+      <span class="gb-t"><span class="gb-chip">Bolão</span><b>${RS.esc(p.home)} x ${RS.esc(p.away)}</b>
       <small>${p.prize > 0 ? `Prêmio <em>${RS.money(p.prize)}</em>` : "Prêmio sobe a cada palpite"}${p.carry > 0 ? " · acumulado" : ""} · ${open.length ? `entrada ${entradas}` : "em andamento"}</small></span>
-      <span class="gb-go">${open.length ? "Dar palpite" : "Ver bolão"}</span>`;
+      <span class="gb-go gb-arrow" aria-label="${open.length ? "Dar palpite" : "Ver bolão"}">›</span>`;
     el.classList.remove("hidden");
   }
   if (/[?&]bolao\b/.test(location.search)) setTimeout(() => RS.pool(), 300);
