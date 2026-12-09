@@ -309,10 +309,10 @@
         + ((data?.length || 0) < (count || 0) ? `<button class="btn btn-outline w-full" id="b-more" style="margin-top:10px">Carregar mais (${count - data.length})</button>` : "");
     }
     const MKN = { "1x2": "Resultado Final", dc: "Chance Dupla", ou15: "Gols 1,5", ou25: "Gols 2,5", ou35: "Gols 3,5", btts: "Ambas Marcam", dnb: "Empate Anula", ht1x2: "Resultado 1º Tempo", btts1: "Ambas Marcam 1º T", btts2: "Ambas Marcam 2º T", ou05: "Gols 0,5", ou45: "Gols 4,5", ou55: "Gols 5,5", c1x2: "Escanteios 1X2", s1x2: "Chutes 1X2", t1x2: "Chutes no Gol 1X2", eg: "Gols exatos", cs: "Placar exato", bb: "Criar Aposta" };
-    const mkLabel = (k) => MKN[k] || (/^ou\d{4,}$/.test(k) ? `Pontos ${+k.slice(2) / 10}` : /^hc[mp]\d+$/.test(k) ? `Handicap casa ${k[2] === "m" ? "-" : "+"}${+k.slice(3) / 10}` : /^co\d+$/.test(k) ? `Escanteios ${+k.slice(2) / 10}` : /^k\d+$/.test(k) ? `Cartões ${+k.slice(1) / 10}` : /^(hto|gh|ga|ch|ca|kh|ka|sh|sa)\d+$/.test(k) ? `${{ hto: "Gols 1º T", gh: "Gols casa", ga: "Gols fora", ch: "Escanteios casa", ca: "Escanteios fora", kh: "Cartões casa", ka: "Cartões fora", sh: "Chutes casa", sa: "Chutes fora" }[k.replace(/\d+$/, "")]} ${+k.replace(/^[a-z]+/, "") / 10}` : /^[st]\d+$/.test(k) ? `${k[0] === "s" ? "Chutes" : "Chutes no gol"} ${+k.slice(1) / 10}` : k);
+    const mkLabel = (k, m) => MKN[k] || (/^ou\d{4,}$/.test(k) ? `Pontos ${+k.slice(2) / 10}` : /^hc[mp]\d+$/.test(k) ? `Handicap casa ${k[2] === "m" ? "-" : "+"}${+k.slice(3) / 10}` : /^co\d+$/.test(k) ? `Escanteios ${+k.slice(2) / 10}` : /^k\d+$/.test(k) ? `Cartões ${+k.slice(1) / 10}` : /^(hto|gh|ga|ch|ca|kh|ka|sh|sa)\d+$/.test(k) ? `${{ hto: "Gols 1º T", gh: "Gols", ga: "Gols", ch: "Escanteios", ca: "Escanteios", kh: "Cartões", ka: "Cartões", sh: "Chutes", sa: "Chutes" }[k.replace(/\d+$/, "")]}${k === "hto" || /^hto/.test(k) ? "" : ` ${(k[1] === "h" ? m?.home : m?.away) || (k[1] === "h" ? "casa" : "fora")}`} ${+k.replace(/^[a-z]+/, "") / 10}` : /^(fo|th)\d+$/.test(k) ? `${k[0] === "f" ? "Faltas" : "Laterais"} ${+k.slice(2) / 10}` : /^[st]\d+$/.test(k) ? `${k[0] === "s" ? "Chutes" : "Chutes no gol"} ${+k.slice(1) / 10}` : k);
     const PICK = { draw: "Empate", over: "Mais", under: "Menos", yes: "Sim", no: "Não", "1x": "Casa ou empate", "12": "Casa ou fora", x2: "Empate ou fora" };
     const pickName = (mk, p, m) => mk === "bb"
-      ? p.split("|").map((l) => { const [k, v] = l.split(":"); return `${mkLabel(k)}: ${pickName(k, v, m)}`; }).join(" + ")
+      ? p.split("|").map((l) => { const [k, v] = l.split(":"); return `${mkLabel(k, m)}: ${pickName(k, v, m)}`; }).join(" + ")
       : mk === "cs" ? `${p[1]} - ${p[2]}`: mk === "eg" ? `Exatamente ${p.slice(1)}` : p === "home" ? m.home : p === "away" ? m.away : PICK[p] || p;
     const SEL = [["pending", "Pendente"], ["won", "Ganhou"], ["lost", "Perdeu"], ["canceled", "Devolvida (odd 1)"]];
     async function openBet(id) {
@@ -326,7 +326,7 @@
           <small class="muted">${esc(g.league || "")} · ${RS.date(g.starts_at)} · ${badge(g.status)}${g.score_home != null ? ` ${g.score_home} x ${g.score_away}` : ""}</small>
           <div><b>${esc(g.home || "")} x ${esc(g.away || "")}</b></div>
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px">
-            <span>${mkLabel(s.market)}: <b>${esc(pickName(s.market, s.pick, g))}</b> @ <b>${s.odd}</b></span>
+            <span>${esc(mkLabel(s.market, g))}: <b>${esc(pickName(s.market, s.pick, g))}</b> @ <b>${s.odd}</b></span>
             ${edit ? `<select class="input" data-sel="${s.id}" data-odd="${s.odd}" data-was="${s.status}" style="width:auto">${SEL.map(([v, t]) => `<option value="${v}" ${v === s.status ? "selected" : ""}>${t}</option>`).join("")}</select>` : badge(s.status === "canceled" ? "canceled" : s.status, s.status === "canceled" ? "Devolvida" : null)}
           </div></div>`; }).join("")}</div>
         ${edit ? `<p id="bv-prev" class="muted" style="margin:10px 0"></p>

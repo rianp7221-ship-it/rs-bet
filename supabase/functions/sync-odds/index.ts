@@ -80,11 +80,15 @@ const STAT_RE = /^(c1x2|co\d+|k\d+|s(\d+|1x2)|t(\d+|1x2)|(ch|ca|kh|ka|sh|sa|fo|t
 // sem estatística e com aposta pendente que depende dela: espera até STATS_WAIT_MS do início do jogo, tentando a cada STATS_RETRY_MS
 const STATS_WAIT_MS = 4 * 3600_000, STATS_RETRY_MS = 10 * 60_000, STATS_WAIT = "Aguardando estatísticas";
 // deno-lint-ignore no-explicit-any
+async function needsStats(sb: any, m: Started): Promise<boolean> {
+  const { data } = await sb.from("bet_selections").select("market, pick").eq("match_id", m.id).eq("status", "pending");
+  return ((data ?? []) as { market: string; pick: string }[]).some((s) =>
+    s.market === "bb" ? s.pick.split("|").some((l) => STAT_RE.test(l.split(":")[0])) : STAT_RE.test(s.market));
+}
+// deno-lint-ignore no-explicit-any
 async function waitStats(sb: any, m: Started): Promise<boolean> {
   if (Date.now() - Date.parse(m.starts_at) > STATS_WAIT_MS) return false;
-  const { data } = await sb.from("bet_selections").select("market, pick").eq("match_id", m.id).eq("status", "pending");
-  const need = ((data ?? []) as { market: string; pick: string }[]).some((s) =>
-    s.market === "bb" ? s.pick.split("|").some((l) => STAT_RE.test(l.split(":")[0])) : STAT_RE.test(s.market));
+  const need = await needsStats(sb, m);
   if (need) await sb.from("matches").update({ suspended_until: new Date(Date.now() + STATS_RETRY_MS).toISOString(), suspend_reason: STATS_WAIT }).eq("id", m.id);
   return need;
 }
@@ -123,9 +127,26 @@ async function refreshCoverage(sb: Admin, cand: Map<string, MatchRef[]>): Promis
   }));
   await sb.from("league_stats").upsert(rows);
 }
+// a 365Scores corrige escanteios/cartões/chutes alguns minutos depois do apito (Aston Villa x PSG: 5 x 5 no apito, 6 x 5 depois):
+// com aposta que depende deles, só liquida quando a mesma leitura se repete após STATS_STABLE_MS
+const STATS_STABLE_MS = 20 * 60_000, STATS_STABLE_RETRY_MS = 5 * 60_000;
+// deno-lint-ignore no-explicit-any
+async function statsStable(sb: any, m: Started): Promise<boolean> {
+  const { data } = await sb.from("matches").select("corners_home, corners_away, cards_home, cards_away, shots_home, shots_away, sot_home, sot_away, fouls_home, fouls_away, throwins_home, throwins_away, stats_check")
+    .eq("id", m.id).single();
+  if (!data) return true;
+  const { stats_check: prev, ...cur } = data;
+  const key = JSON.stringify(cur);
+  if (prev?.key === key && Date.now() - Date.parse(prev.at) >= STATS_STABLE_MS) return true;
+  if (prev?.key !== key) await sb.from("matches").update({ stats_check: { key, at: new Date().toISOString() } }).eq("id", m.id);
+  if (Date.now() - Date.parse(m.starts_at) > STATS_WAIT_MS) return true;
+  await sb.from("matches").update({ suspended_until: new Date(Date.now() + STATS_STABLE_RETRY_MS).toISOString(), suspend_reason: STATS_WAIT }).eq("id", m.id);
+  return false;
+}
 async function settleFinished(sb: any, feed: { corners?: (id: string) => Promise<FeedStats | null> }, m: Started, fixture: string, result: string): Promise<{ error?: string; waiting?: boolean }> {
   if (m.suspend_reason === STATS_WAIT && Date.parse(m.suspended_until ?? "") > Date.now()) return { waiting: true };
-  if (!(await saveStats(sb, feed, m, fixture)) && (await waitStats(sb, m))) return { waiting: true };
+  if (!(await saveStats(sb, feed, m, fixture))) { if (await waitStats(sb, m)) return { waiting: true }; }
+  else if ((await needsStats(sb, m)) && !(await statsStable(sb, m))) return { waiting: true };
   const { error } = await sb.rpc("settle_match", { p_match: m.id, p_result: result });
   return { error: error?.message };
 }
