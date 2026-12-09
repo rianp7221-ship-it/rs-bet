@@ -129,7 +129,27 @@ async function refreshCoverage(sb: Admin, cand: Map<string, MatchRef[]>): Promis
 }
 // a 365Scores corrige escanteios/cartões/chutes alguns minutos depois do apito (Aston Villa x PSG: 5 x 5 no apito, 6 x 5 depois):
 // com aposta que depende deles, só liquida quando a mesma leitura se repete após STATS_STABLE_MS
-const STATS_STABLE_MS = 20 * 60_000, STATS_STABLE_RETRY_MS = 5 * 60_000;
+const STATS_STABLE_MS = 10 * 60_000, STATS_STABLE_RETRY_MS = 60_000;
+// 365Scores e API-Football com o mesmo número no fim do jogo: paga sem esperar a 365 estabilizar.
+// Compara só o que tem aposta pendente; faltas/laterais só a 365 tem, então essas esperam.
+const STAT_FAM: [RegExp, "corners" | "cards" | "shots" | "sot" | null][] = [[/^(c1x2|co\d+|ch\d+|ca\d+)$/, "corners"],
+  [/^(k\d+|kh\d+|ka\d+)$/, "cards"], [/^(s(\d+|1x2)|sh\d+|sa\d+)$/, "shots"], [/^t(\d+|1x2)$/, "sot"], [/^(fo|th)\d+$/, null]];
+// deno-lint-ignore no-explicit-any
+async function statsAgree(sb: any, feed: { corners?: (id: string) => Promise<FeedStats | null> }, m: Started, fixture: string): Promise<boolean> {
+  if (!feed.corners) return false;
+  const { data } = await sb.from("bet_selections").select("market, pick").eq("match_id", m.id).eq("status", "pending");
+  const fams = new Set<string | null>();
+  for (const x of (data ?? []) as { market: string; pick: string }[]) {
+    for (const mk of x.market === "bb" ? x.pick.split("|").map((l) => l.split(":")[0]) : [x.market]) {
+      const f = STAT_FAM.find(([re]) => re.test(mk)); if (f) fams.add(f[1]);
+    }
+  }
+  if (!fams.size || fams.has(null)) return false;
+  const [r, c] = await Promise.all([stats365(m).catch(() => null), feed.corners(fixture).catch(() => null)]);
+  if (!r || !c) return false;
+  const af = { corners: { home: c.home, away: c.away }, cards: c.cards, shots: c.shots, sot: c.sot };
+  return [...fams].every((f) => { const a = r.stats[f as "corners"], b = af[f as "corners"]; return !!a && a.home === b.home && a.away === b.away; });
+}
 // deno-lint-ignore no-explicit-any
 async function statsStable(sb: any, m: Started): Promise<boolean> {
   const { data } = await sb.from("matches").select("corners_home, corners_away, cards_home, cards_away, shots_home, shots_away, sot_home, sot_away, fouls_home, fouls_away, throwins_home, throwins_away, stats_check")
@@ -144,9 +164,11 @@ async function statsStable(sb: any, m: Started): Promise<boolean> {
   return false;
 }
 async function settleFinished(sb: any, feed: { corners?: (id: string) => Promise<FeedStats | null> }, m: Started, fixture: string, result: string): Promise<{ error?: string; waiting?: boolean }> {
-  if (m.suspend_reason === STATS_WAIT && Date.parse(m.suspended_until ?? "") > Date.now()) return { waiting: true };
-  if (!(await saveStats(sb, feed, m, fixture))) { if (await waitStats(sb, m)) return { waiting: true }; }
-  else if ((await needsStats(sb, m)) && !(await statsStable(sb, m))) return { waiting: true };
+  // enquanto espera as estatísticas, os mercados de placar já pagam
+  const wait = async () => { await sb.rpc("settle_match_score", { p_match: m.id, p_result: result }); return { waiting: true }; };
+  if (m.suspend_reason === STATS_WAIT && Date.parse(m.suspended_until ?? "") > Date.now()) return wait();
+  if (!(await saveStats(sb, feed, m, fixture))) { if (await waitStats(sb, m)) return wait(); }
+  else if ((await needsStats(sb, m)) && !(await statsAgree(sb, feed, m, fixture)) && !(await statsStable(sb, m))) return wait();
   const { error } = await sb.rpc("settle_match", { p_match: m.id, p_result: result });
   return { error: error?.message };
 }
