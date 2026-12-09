@@ -149,15 +149,52 @@ RS.ICONS = {
 };
 RS.icon = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${RS.ICONS[n] || ""}</svg>`;
 
-// Contato do suporte: preencha para ativar (whatsapp só números com DDI, ex. "5511999999999")
-RS.SUPPORT = { whatsapp: "", email: "" };
-RS.support = () => {
-  const { whatsapp, email } = RS.SUPPORT;
-  RS.modal(`<h3>Suporte</h3>${whatsapp || email
-    ? `<p class="muted">Fale com a nossa equipe:</p>
-       ${whatsapp ? `<a class="btn btn-green w-full" target="_blank" rel="noopener" href="https://wa.me/${whatsapp}">WhatsApp</a>` : ""}
-       ${email ? `<a class="btn btn-outline w-full" style="margin-top:8px" href="mailto:${email}">${email}</a>` : ""}`
-    : `<p class="muted">O canal de atendimento será liberado em breve.</p>`}`);
+// Contato do suporte (whatsapp só números com DDI). O robô (Edge Function support-bot) atende quem está logado.
+RS.SUPPORT = { whatsapp: "5589999360161", email: "" };
+RS.support = async () => {
+  const { whatsapp, email } = RS.SUPPORT, wa = `https://wa.me/${whatsapp}`;
+  const human = (href = wa, t = "Falar com atendente no WhatsApp") => `<a class="btn btn-green w-full sp-wa" target="_blank" rel="noopener" href="${RS.esc(href)}">${t}</a>`;
+  const u = await RS.user();
+  if (!u) {
+    RS.modal(`<h3>Suporte</h3><p class="muted">Entre na sua conta para o atendente virtual ver seus depósitos, saques e bilhetes.</p>
+      ${human()}${email ? `<a class="btn btn-outline w-full" style="margin-top:8px" href="mailto:${email}">${email}</a>` : ""}`);
+    return;
+  }
+  const hist = JSON.parse(sessionStorage.getItem("rs-sp") || "[]");
+  const m = RS.modal(`<div class="sp"><h3>Suporte</h3><p class="muted small">Atendente virtual. Se não resolver, fale com a equipe no WhatsApp.</p>
+    <div class="sp-log" aria-live="polite"></div>
+    <div class="sp-chips">${["Meu saque não caiu", "Meu depósito não caiu", "Por que perdi meu último bilhete?", "Como uso meu bônus?"].map((t) => `<button type="button" class="sp-chip">${t}</button>`).join("")}</div>
+    <form class="sp-form"><input class="input" name="q" maxlength="800" autocomplete="off" placeholder="Escreva sua dúvida" aria-label="Sua dúvida"><button class="btn btn-primary" aria-label="Enviar">Enviar</button></form>
+    <div class="sp-foot">${human()}</div></div>`);
+  m.classList.add("sp-modal");
+  const log = RS.$(".sp-log", m), form = RS.$(".sp-form", m), input = form.q;
+  const bubble = (x) => `<div class="sp-msg sp-${x.role}">${RS.esc(x.text).replace(/\n/g, "<br>")}${x.wa ? human(x.wa, "Falar no WhatsApp") : ""}</div>`;
+  const draw = () => {
+    log.innerHTML = bubble({ role: "bot", text: `Oi! Sou o atendente virtual da Real Sports. Posso ver seus depósitos, saques, bilhetes e bônus. Como posso ajudar?` }) + hist.map(bubble).join("");
+    log.scrollTop = log.scrollHeight;
+  };
+  draw();
+  const send = async (q) => {
+    q = q.trim();
+    if (!q || form.dataset.busy) return;
+    form.dataset.busy = "1";
+    hist.push({ role: "user", text: q });
+    input.value = "";
+    draw();
+    log.insertAdjacentHTML("beforeend", `<div class="sp-msg sp-bot sp-typing"><i></i><i></i><i></i></div>`);
+    log.scrollTop = log.scrollHeight;
+    const { data, error } = await sb.functions.invoke("support-bot", { body: { messages: hist.map(({ role, text }) => ({ role, text })) } });
+    const r = !error && data?.answer ? data : { answer: "Não consegui responder agora. Fale com a nossa equipe no WhatsApp.", escalate: true, whatsapp: wa };
+    hist.push({ role: "bot", text: r.answer, wa: r.escalate ? r.whatsapp || wa : "" });
+    while (hist.length > 24) hist.shift();
+    sessionStorage.setItem("rs-sp", JSON.stringify(hist));
+    delete form.dataset.busy;
+    if (r.escalate) RS.$(".sp-foot", m).innerHTML = human(r.whatsapp || wa);
+    draw();
+  };
+  form.onsubmit = (e) => { e.preventDefault(); send(input.value); };
+  RS.$$(".sp-chip", m).forEach((b) => (b.onclick = () => send(b.textContent)));
+  input.focus();
 };
 // "O que podemos melhorar?": o jogador escreve e a equipe lê em Admin → Sugestões
 RS.feedback = (round) => {
