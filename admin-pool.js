@@ -54,10 +54,13 @@
         `${M(p.prize)}${p.carry > 0 ? `<br><small>acumulado ${M(p.carry)}</small>` : ""}`, M(p.house),
         `<span class="badge ${ST[p.status][1]}">${ST[p.status][0]}</span>${p.status === "settled" ? `<br><small>${p.score_home} x ${p.score_away} · ${p.winners
           ? `${p.winners} acerto(s), ${M(p.prize_each)} cada` : "ninguém acertou (acumulou)"}</small>` : ""}`,
-        `<button class="btn sm btn-outline" data-see="${p.id}">Palpites</button>` + (manage && p.status === "open" ? ` <button class="btn sm" data-cancel="${p.id}">Cancelar</button>` : "")]),
+        `<button class="btn sm btn-outline" data-see="${p.id}">Palpites</button>` + (manage && p.status === "open" ? ` <button class="btn sm" data-cancel="${p.id}">Cancelar</button>` : "")
+          + (manage ? ` <button class="btn sm btn-outline" data-hide="${p.id}" data-v="${p.hidden ? 0 : 1}">${p.hidden ? "Voltar pro site" : "Tirar do site"}</button>` : "")
+          + (p.hidden ? `<br><small class="muted">fora do site</small>` : "")]),
         "Nenhum bolão criado ainda.");
       RS.$("#pl-list").onclick = async (e) => {
-        const see = e.target.closest("[data-see]"), cc = e.target.closest("[data-cancel]");
+        const see = e.target.closest("[data-see]"), cc = e.target.closest("[data-cancel]"), hd = e.target.closest("[data-hide]");
+        if (hd && await act("admin_pool_hide", { p_pool: +hd.dataset.hide, p_hidden: hd.dataset.v === "1" }, hd.dataset.v === "1" ? "Bolão tirado do site" : "Bolão de volta no site")) load();
         if (see) {
           const p = r.find((x) => x.id === +see.dataset.see), rows = await RS.rpc("admin_pool_entries", { p_pool: p.id }).catch(() => []);
           const cnt = {};
