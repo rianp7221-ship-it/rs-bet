@@ -7,7 +7,7 @@ import { adminClient, cors, json } from "../_shared/auth.ts";
 import { getProvider, type Markets } from "../_shared/providers.ts";
 import { BK_EXT, bkDone, bkLeague, bkLeagueLogo, bkLines, bkList, bkScore, bkTeamLogo, bkVoid, type List365 } from "../_shared/basket.ts";
 import { adjustMarkets, adjustOdds, capMarkets, capOdds, overCap, shiftOdds, type Adjust } from "../_shared/adjust.ts";
-import { coverage365, type MatchRef, result365, stats365, teamForm365, teams365, type TeamForm } from "../_shared/stats365.ts";
+import { coverage365, listed365, type MatchRef, result365, stats365, teamForm365, teams365, type TeamForm } from "../_shared/stats365.ts";
 
 type Odds = { home: number | null; draw?: number | null; away: number | null };
 // margem da casa: tira a margem do mercado (probabilidade justa) e aplica a margem configurada
@@ -518,6 +518,10 @@ async function run(req: Request, sb: Admin, body: { mode?: string; leagues?: unk
           ...(ev.home_logo ? { home_logo: await mirrorLogo(sb, ev.home_logo), away_logo: await mirrorLogo(sb, ev.away_logo), league_logo: await mirrorLogo(sb, ev.league_logo) } : {}),
           synced_at: new Date().toISOString(),
         };
+        if (ev.sport === "Futebol" && !isLive) {
+          const l = await listed365({ home: ev.home, away: ev.away, starts_at: ev.commence_time }).catch(() => null);
+          if (l !== null) Object.assign(row, { no365: !l });
+        }
         // feed sem ao vivo (The Odds API): o /odds já traz as odds em jogo
         if (isLive && !feed.live) {
           const co = overCap(shiftOdds(applyMargin(ev.odds, margin("odds_margin_live")), margin("odds_live_pct")),
