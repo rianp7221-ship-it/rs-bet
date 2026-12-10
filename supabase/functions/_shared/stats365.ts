@@ -20,13 +20,30 @@ function side(m: MatchRef, g: G365): boolean | null {
   const swap = hits(mh, ga) && hits(ma, gh) ? hits(mh, ga) + hits(ma, gh) : 0;
   return same > swap ? true : swap > same ? false : null;
 }
-const days = new Map<string, Promise<G365[]>>();
+const days = new Map<string, { at: number; games: Promise<G365[]> }>();
+function day(t: number): Promise<G365[]> {
+  const d = dmy(t), c = days.get(d);
+  if (c && Date.now() - c.at < 10 * 60_000) return c.games;
+  const games = get(`${BASE}/games/allscores/?${QS}&sports=1&startDate=${d}&endDate=${d}&showOdds=false&onlyMajorGames=false`)
+    .then((j) => (j?.games ?? []) as G365[]).catch(() => []);
+  days.set(d, { at: Date.now(), games });
+  return games;
+}
 async function find(m: MatchRef): Promise<G365 | null> {
-  const t = Date.parse(m.starts_at), d = dmy(t);
-  if (!days.has(d)) days.set(d, get(`${BASE}/games/allscores/?${QS}&sports=1&startDate=${d}&endDate=${d}&showOdds=false&onlyMajorGames=false`)
-    .then((j) => (j?.games ?? []) as G365[]).catch(() => []));
-  const near = (await days.get(d)!).filter((g) => Math.abs(Date.parse(g.startTime) - t) <= 20 * 60_000 && side(m, g) !== null);
+  const t = Date.parse(m.starts_at);
+  const near = (await day(t)).filter((g) => Math.abs(Date.parse(g.startTime) - t) <= 20 * 60_000 && side(m, g) !== null);
   return near.length === 1 ? near[0] : null;
+}
+// o jogo está na lista do 365Scores? basta um dos times no mesmo horário (nome escrito diferente não tira o jogo); null = 365 fora do ar
+export async function listed365(m: MatchRef): Promise<boolean | null> {
+  const t = Date.parse(m.starts_at), games = await day(t);
+  if (!games.length) return null;
+  const mh = tokens(m.home), ma = tokens(m.away);
+  return games.some((g) => {
+    if (Math.abs(Date.parse(g.startTime) - t) > 20 * 60_000) return false;
+    const gh = tokens(g.homeCompetitor.name), ga = tokens(g.awayCompetitor.name);
+    return hits(mh, gh) + hits(ma, ga) + hits(mh, ga) + hits(ma, gh) > 0;
+  });
 }
 
 type Pair = { home: number; away: number };
