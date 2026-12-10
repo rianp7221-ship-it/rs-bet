@@ -289,13 +289,13 @@ RS.pool = async () => {
     return `<div class="pl-card${p.done ? " pl-done" : ""}">
       <div class="pl-top"><small>${RS.esc(p.league || "")} · ${hora(p.starts_at)}</small><i class="pl-tag">Entrada ${RS.money(p.entry)}</i></div>
       <div class="pl-match"><span>${logo(p.home_logo)}${RS.esc(p.home)}</span><em>x</em><span>${RS.esc(p.away)}${logo(p.away_logo)}</span></div>
-      <div class="pl-prize"><small>${p.status === "settled" ? "Prêmio" : "Prêmio atual"}${p.carry > 0 ? " (com acumulado)" : ""}</small><b>${p.prize > 0 || p.status !== "open" ? RS.money(p.prize) : "Sobe a cada palpite"}</b>
+      <div class="pl-prize"><small>${p.status === "settled" ? "Prêmio" : p.guaranteed > 0 && p.prize <= p.guaranteed ? "Prêmio garantido" : "Prêmio atual"}${p.carry > 0 ? " (com acumulado)" : ""}</small><b>${p.prize > 0 || p.status !== "open" ? RS.money(p.prize) : "Sobe a cada palpite"}</b>
         <small>${p.players} ${p.players === 1 ? "participante" : "participantes"} · ${p.entries} ${p.entries === 1 ? "palpite" : "palpites"}</small></div>
       ${mine}${foot}</div>`;
   };
   const m = RS.modal(`<h3>Bolão</h3>
     <p class="muted small">Acerte o placar exato do jogo (tempo normal). O prêmio é dividido entre quem acertar.
-      Se ninguém acertar, o prêmio acumula para o próximo bolão do mesmo valor. As entradas fecham quando o jogo começa.</p>
+      Se ninguém acertar, o prêmio acumula para o próximo bolão do mesmo valor (o prêmio garantido não acumula). As entradas fecham quando o jogo começa.</p>
     ${list.map(card).join("")}`);
   m.classList.add("pl-modal");
   m.addEventListener("submit", async (e) => {

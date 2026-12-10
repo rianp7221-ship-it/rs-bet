@@ -203,7 +203,7 @@
     const logo = (src, name) => src ? `<img src="${RS.esc(src)}" alt="" loading="lazy">` : `<em>${RS.esc(name.slice(0, 3).toUpperCase())}</em>`;
     el.innerHTML = `<span class="gb-art pb-art" aria-hidden="true">${logo(p.home_logo, p.home)}<i>x</i>${logo(p.away_logo, p.away)}</span>
       <span class="gb-t"><span class="gb-chip">Bolão</span><b>${RS.esc(p.home)} x ${RS.esc(p.away)}</b>
-      <small>${p.prize > 0 ? `Prêmio <em>${RS.money(p.prize)}</em>` : "Prêmio sobe a cada palpite"}${p.carry > 0 ? " · acumulado" : ""} · ${open.length ? `entrada ${entradas}` : "em andamento"}</small></span>
+      <small>${p.prize > 0 ? `Prêmio${p.guaranteed > 0 && p.prize <= p.guaranteed ? " garantido" : ""} <em>${RS.money(p.prize)}</em>` : "Prêmio sobe a cada palpite"}${p.carry > 0 ? " · acumulado" : ""} · ${open.length ? `entrada ${entradas}` : "em andamento"}</small></span>
       <span class="gb-go gb-arrow" aria-label="${open.length ? "Dar palpite" : "Ver bolão"}">›</span>`;
     el.classList.remove("hidden");
   }
