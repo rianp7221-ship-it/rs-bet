@@ -100,6 +100,25 @@ async function voidMatch(sb: any, id: number): Promise<string | null> {
   return error?.message ?? null;
 }
 
+// jogo criado à mão (sem external_id, ex.: só para o bolão): resultado pelo 365Scores, 1 vez por minuto
+// deno-lint-ignore no-explicit-any
+async function manual365(sb: any, errors: string[]): Promise<number> {
+  const { data } = await sb.from("matches").select("id, home, away, starts_at, status, ext365_id")
+    .is("external_id", null).eq("sport", "Futebol").in("status", ["open", "live"]).lt("starts_at", new Date().toISOString());
+  let n = 0;
+  for (const m of data ?? []) {
+    const r = await result365(m).catch(() => null);
+    if (!r) continue;
+    if (r.void) { const e = await voidMatch(sb, m.id); if (e) errors.push(`${m.home} x ${m.away}: ${e}`); else n++; continue; }
+    if (!r.done) { if (m.status !== "live") await sb.from("matches").update({ status: "live", ext365_id: r.id }).eq("id", m.id); continue; }
+    const { error } = await sb.from("matches").update({ ext365_id: r.id, score_home: r.home, score_away: r.away,
+      ht_home: r.ht?.home ?? null, ht_away: r.ht?.away ?? null, period: "FT" }).eq("id", m.id);
+    const { error: e2 } = error ? { error } : await sb.rpc("settle_match", { p_match: m.id, p_result: r.home > r.away ? "home" : r.home < r.away ? "away" : "draw" });
+    if (e2) errors.push(`${m.home} x ${m.away}: ${e2.message}`); else n++;
+  }
+  return n;
+}
+
 // liquida o jogo encerrado; false = ainda esperando as estatísticas
 // deno-lint-ignore no-explicit-any
 // liga só oferece escanteios/cartões/chutes se alguma fonte tem o dado dela (365Scores nos últimos jogos do campeonato,
@@ -316,6 +335,7 @@ async function run(req: Request, sb: Admin, body: { mode?: string; leagues?: unk
   const rem = cfg?.find((c) => c.key === "feed_remaining");
   const lim = Number(cfg?.find((c) => c.key === "feed_limit")?.value) || 7500;
 
+  if (mode === "live" && Math.floor(Date.now() / 10_000) % 6 === 0) settled += await manual365(sb, errors).catch((e) => { errors.push(`manual: ${e.message}`); return 0; });
   // ao vivo com feed próprio: 1 rodada para todos os jogos (placar, odds, suspensão e resultado)
   if (mode === "live" && feed.live) {
     const ids = [...startedBySport.values()].flat();
