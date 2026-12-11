@@ -29,7 +29,8 @@ const cat = (type: string, code: string) =>
   /live/i.test(type) || /EVOLUTION|EZUGI|LIVE/i.test(code) ? "ao_vivo" : /MN|mini|crash/i.test(type) || /SPRIBE|AVIATOR|JETX/i.test(code) ? "crash" : "slots";
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-const balance = async (user: string) => (await sb.rpc("pf_balance", { p_user: user })).data;
+// só o saldo em dinheiro: o crédito das rodadas grátis da roleta (pf_balance) vale só no jogo da PlayFiver
+const balance = async (user: string) => (await sb.from("profiles").select("balance").eq("id", user).maybeSingle()).data?.balance;
 
 async function callback(b: any) {
   const fail = (msg: string, bal?: unknown) => json({ status: 0, user_balance: Number(bal ?? 0), msg });
@@ -53,7 +54,7 @@ async function callback(b: any) {
     console.error("nexus tx", m, g.txn_id);
     return fail(/Saldo insuficiente/.test(m) ? "INSUFFICIENT_USER_FUNDS" : /não encontrado/.test(m) ? "INVALID_USER" : m, await balance(user));
   }
-  return json({ status: 1, user_balance: Number(data) });
+  return json({ status: 1, user_balance: Number(await balance(user) ?? data) });
 }
 
 async function sync() {
