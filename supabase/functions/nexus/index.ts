@@ -86,10 +86,10 @@ async function sync() {
   const uniq = [...new Map(rows.map((r) => [r.id, r])).values()];
   const { data: ex } = await sb.from("casino_catalog").select("id").like("id", "nx:%").range(0, 49999);
   const have = new Set((ex ?? []).map((x) => x.id));
-  for (let i = 0; i < uniq.length; i += 1000) {
-    // jogo já importado mantém o liga/desliga do admin
-    const part = uniq.slice(i, i + 1000).map((r) => have.has(r.id) ? (({ active: _a, ...x }) => x)(r) : r);
-    const { error } = await sb.from("casino_catalog").upsert(part, { onConflict: "id" });
+  // jogo já importado mantém o liga/desliga do admin (lote separado: num lote misto o PostgREST mandaria active = null)
+  const fresh = uniq.filter((r) => !have.has(r.id)), kept = uniq.filter((r) => have.has(r.id)).map(({ active: _a, ...x }) => x);
+  for (const list of [fresh, kept]) for (let i = 0; i < list.length; i += 1000) {
+    const { error } = await sb.from("casino_catalog").upsert(list.slice(i, i + 1000), { onConflict: "id" });
     if (error) return json({ error: error.message }, 500);
   }
   return json({ providers: provs.length, games: uniq.length, new: uniq.filter((r) => !have.has(r.id)).length, errors: errs });
