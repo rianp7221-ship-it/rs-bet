@@ -749,8 +749,8 @@
           manage ? `<button class="btn sm btn-outline" data-fmv="${i}" data-d="-1" ${i ? "" : "disabled"}>↑</button> <button class="btn sm btn-outline" data-fmv="${i}" data-d="1" ${i < feat.length - 1 ? "" : "disabled"}>↓</button> <button class="btn sm" data-fdel="${esc(g.id)}">Tirar</button>` : ""]), "Nenhum jogo em destaque.") +
         (manage ? `<div class="pf-bar" style="margin-top:8px"><input class="input" id="ft-q" type="search" placeholder="Buscar jogo para destacar (ex.: Fortune Tiger)"></div><div id="ft-res"></div>` : "");
       body().innerHTML = `<p class="muted" style="margin-bottom:8px">O RTP do jogo tem prioridade sobre o do provedor, que tem prioridade sobre o RTP global (Configurações → casino_rtp_global). Em branco = herda. Partidas de Mines em andamento mantêm o RTP do início. Para desligar o cassino inteiro use Configurações → casino_enabled.</p>
-        ${manage ? `<p style="margin-bottom:8px"><button class="btn sm btn-primary" id="pf-sync">Importar/atualizar jogos da PlayFiver</button> <button class="btn sm btn-primary" id="nx-sync">Importar/atualizar jogos da NexusGGR</button> <span class="muted" id="pf-msg"></span></p>` : ""}
-        <p class="muted small">Jogos da PlayFiver (pf-…) e da NexusGGR (nx-…): ligue/desligue pelo provedor. O RTP deles é definido no painel de cada fornecedor.</p>` + featHtml + `
+        ${manage ? `<p style="margin-bottom:8px"><button class="btn sm btn-primary" id="pf-sync">Importar/atualizar jogos da PlayFiver</button> <button class="btn sm btn-primary" id="nx-sync">Importar/atualizar jogos da NexusGGR</button> <button class="btn sm btn-primary" id="fg-sync">Importar/atualizar jogos da FiverGames</button> <span class="muted" id="pf-msg"></span></p>` : ""}
+        <p class="muted small">Jogos da PlayFiver (pf-…), da NexusGGR (nx-…) e da FiverGames (fg-…): ligue/desligue pelo provedor. O RTP deles é definido no painel de cada fornecedor.</p>` + featHtml + `
         <h3 style="margin:8px 0">Provedores</h3>` +
         table(["Provedor", "Tipo", "Status", "RTP", ""], (provs || []).map((p) => [esc(p.name), p.kind === "interno" ? "Jogos próprios" : "Agregador",
           p.active ? `<span class="badge b-done">Ligado</span>` : `<span class="badge b-canceled">Desligado</span>`, p.rtp == null ? "herda global" : pct(p.rtp),
@@ -759,7 +759,7 @@
         table(["Jogo", "Provedor", "Categoria", "Status", "RTP", "Aposta mín.", "Aposta máx.", ""], (games || []).map((g) => [esc(g.name), esc(pname[g.provider] || g.provider), esc(g.category),
           g.active ? `<span class="badge b-done">Ligado</span>` : `<span class="badge b-canceled">Desligado</span>`, g.rtp == null ? "herda" : pct(g.rtp), M(g.min_stake), M(g.max_stake),
           toggle("gm", g.id, g.active) + (manage ? `<button class="btn sm" data-gedit="${g.id}">Editar</button>` : "")]), "Nenhum jogo.");
-      [["#pf-sync", "playfiver"], ["#nx-sync", "nexus"]].forEach(([sel, fn]) => {
+      [["#pf-sync", "playfiver"], ["#nx-sync", "nexus"], ["#fg-sync", "fivergames"]].forEach(([sel, fn]) => {
         const sync = RS.$(sel);
         if (sync) sync.onclick = async () => {
           sync.disabled = true; RS.$("#pf-msg").textContent = "Importando…";
