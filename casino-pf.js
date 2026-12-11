@@ -59,7 +59,7 @@
   const recentMeta = () => { try { return JSON.parse(localStorage.getItem(MKEY) || "{}"); } catch { return {}; } };
   function recent() {
     const meta = recentMeta();
-    fill("recent-tiles", recentIds().map((id) => (id.startsWith("pf:") ? (meta[id] ? pfTile({ id, ...meta[id] }) : "") : intTile(id))).join(""));
+    fill("recent-tiles", recentIds().map((id) => (/^(pf|nx):/.test(id) ? (meta[id] ? pfTile({ id, ...meta[id] }) : "") : intTile(id))).join(""));
   }
   function remember(id, info) {
     const ids = [id, ...recentIds().filter((x) => x !== id)].slice(0, 12);
