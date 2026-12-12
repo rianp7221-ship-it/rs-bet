@@ -259,7 +259,7 @@ const NEAR_MS = 6 * 3600_000;
 const ROTATE = 6;
 // o /odds/live da API-Football às vezes vem parcial (uma leitura sem parte dos jogos, ~60 s): segura as últimas odds por até este prazo
 const ODDS_GAP_MS = 120_000;
-const LIVE_PAR = 16;
+const LIVE_PAR = 16, LIVE_BUSY_MS = 25_000;
 const SOURCE_LOCKS = ["Mercado suspenso nas casas", "Mercado travado na fonte", "Odds desatualizadas na fonte"];
 const scoreChanged = (m: Started, home?: number | null, away?: number | null) =>
   home != null && away != null && m.score_home != null && m.score_away != null && (home !== m.score_home || away !== m.score_away);
@@ -284,6 +284,16 @@ Deno.serve(async (req) => {
   if (body?.mode !== "live" && body?.mode !== "rotate" && !Array.isArray(body?.leagues) && req.headers.get("x-cron-secret")) {
     EdgeRuntime.waitUntil(run(req, sb, body).catch((e) => console.error("sync-odds full", e)));
     return json({ modo: "full", segundo_plano: true }, 202);
+  }
+  // ao vivo do cron também em segundo plano (pg_net espera o lote inteiro: segurava o próximo ao vivo por ~80 s e as odds venciam);
+  // uma rodada por vez: a seguinte pula enquanto a anterior não termina (até LIVE_BUSY_MS)
+  if (body?.mode === "live" && req.headers.get("x-cron-secret")) {
+    const { data: busy } = await sb.from("settings").select("value").eq("key", "live_busy").maybeSingle();
+    if (Date.now() - (Number(busy?.value) || 0) < LIVE_BUSY_MS) return json({ modo: "live", pulado: "rodada anterior em andamento" });
+    const mark = (v: number) => sb.from("settings").upsert({ key: "live_busy", value: v, label: "Ao vivo em andamento (sync-odds) — não editar", updated_at: new Date().toISOString() });
+    await mark(Date.now());
+    EdgeRuntime.waitUntil(run(req, sb, body).catch((e) => console.error("sync-odds live", e)).finally(() => mark(0)));
+    return json({ modo: "live", segundo_plano: true }, 202);
   }
   return run(req, sb, body);
 });
@@ -345,13 +355,16 @@ async function run(req: Request, sb: Admin, body: { mode?: string; leagues?: unk
       return json({ modo: mode, pulado: "cota diária da API quase no fim", creditos_restantes: rem.value, errors });
     }
     const byId = new Map(ids.map((m) => [m.external_id.split(":")[1], m]));
+    const ms: Record<string, number> = {};
     try {
       // jogos que ainda não começaram ou foram adiados: entram no "ao vivo" quando começam; por id só 1 vez por minuto
       const idle = new Set(ids.filter((m) => !m.period || ["NS", "TBD", "PST"].includes(m.period)).map((m) => m.external_id.split(":")[1]));
       const slot = Math.floor(Date.now() / 10_000);
       const statsFor = slot % LIVE_STATS_365 === 0 ? await bbStatMatches(sb, ids.map((m) => m.id)).catch(() => new Set<number>()) : new Set<number>();
       // jogos em paralelo: em sequência, 240 jogos levavam ~80 s por rodada e as odds passavam de 45 s (cadeado no site)
-      await pool(await feed.live([...byId.keys()], idle), LIVE_PAR, async (u) => {
+      const t0 = Date.now(), ups = await feed.live([...byId.keys()], idle);
+      ms.fonte = Date.now() - t0;
+      await pool(ups, LIVE_PAR, async (u) => {
         const m = byId.get(u.id);
         if (!m) return;
         // remarcado sem "PST" na fonte: segue "NS" com outra data. Volta a ser jogo aberto na data nova (bilhetes seguem valendo);
@@ -429,11 +442,12 @@ async function run(req: Request, sb: Admin, body: { mode?: string; leagues?: unk
           if (r.error) errors.push(`${m.home} x ${m.away}: ${r.error}`); else if (r.waiting) waiting++; else settled++;
         }
       });
+      ms.jogos = Date.now() - t0 - ms.fonte;
     } catch (e) {
       errors.push(`ao vivo: ${(e as Error).message}`);
     }
     await saveRemaining();
-    return json({ modo: mode, jogos_atualizados: updated, jogos_liquidados: settled, aguardando_estatisticas: waiting, creditos_restantes: feed.remaining(), errors });
+    return json({ modo: mode, jogos_atualizados: updated, jogos_liquidados: settled, aguardando_estatisticas: waiting, creditos_restantes: feed.remaining(), ms, errors });
   }
 
   if (rem && Number(rem.value) < fullReserve(lim) && freshRemaining(rem.updated_at)) {
