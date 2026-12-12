@@ -811,6 +811,7 @@
       if (k) slip.clear();
       RS.toast(ok.length > 1 ? `${ok.length} apostas feitas! Boa sorte.` : `Aposta #${ok[0]} feita! Boa sorte.`, "ok");
       document.body.classList.remove("slip-open");
+      setTimeout(() => RS.poolNudge?.(), 1500);
     } catch (e) {
       RS.toast((ok.length ? `${ok.length} aposta(s) feita(s). ` : "") + e.message, "error");
     }
