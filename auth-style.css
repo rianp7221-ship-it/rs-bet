@@ -1049,6 +1049,13 @@ body.on-casino .bottom-nav a.bn-cz.active { color: #ff7a1a; }
 .pl-form span { font-weight: 800; color: #6b7280; }
 .pl-form .btn { grid-column: 1 / -1; width: 100%; }
 .pl-mine { margin: 10px 0 0 !important; font-size: 13px; }
+.pl-free { margin: 8px 0 0 !important; font-size: 13px; font-weight: 700; color: #0b8a4a; text-align: center; }
+.pl-nudge { position: fixed; left: 12px; right: 12px; bottom: 84px; z-index: 125; max-width: 420px; margin: 0 auto; display: grid; gap: 4px;
+  background: linear-gradient(135deg, #1d5cff, #0b2fa0); color: #fff; border-radius: 14px; padding: 14px 40px 14px 16px; box-shadow: 0 10px 30px rgba(10,30,90,.35); }
+.pl-nudge b { font-size: 15px; }
+.pl-nudge span { font-size: 13px; opacity: .92; }
+.pl-nudge .pl-nudge-go { justify-self: start; margin-top: 6px; }
+.pl-nudge-x { position: absolute; top: 6px; right: 8px; background: none; border: 0; color: #fff; font-size: 22px; line-height: 1; cursor: pointer; }
 .pl-mine b { display: inline-block; background: #eef0f5; border-radius: 6px; padding: 2px 7px; margin: 2px 2px 0 0; }
 .pl-mine b.pl-hit { background: #d9f7e6; color: #0b8a4a; }
 .pl-res { margin: 10px 0 0 !important; font-size: 13px; text-align: center; }

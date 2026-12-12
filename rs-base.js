@@ -274,9 +274,10 @@ RS.pool = async () => {
           <input class="input" name="h" type="number" inputmode="numeric" min="0" max="20" required placeholder="0" aria-label="Gols ${RS.esc(p.home)}">
           <span>x</span>
           <input class="input" name="a" type="number" inputmode="numeric" min="0" max="20" required placeholder="0" aria-label="Gols ${RS.esc(p.away)}">
-          <button class="btn btn-green">Entrar por ${RS.money(p.entry)}</button></form>
+          <button class="btn btn-green">${p.free_ticket ? "Dar palpite grátis" : `Entrar por ${RS.money(p.entry)}`}</button></form>
+          ${p.free_ticket ? `<p class="pl-free">🎁 Você tem 1 palpite grátis neste bolão.</p>` : p.free_promo ? `<p class="pl-free">🎁 Deposite ${RS.money(p.free_min)} ou mais e ganhe 1 palpite grátis neste bolão.</p>` : ""}
           ${p.mine.length ? `<p class="muted small">Você pode dar até ${p.max_entries} palpites diferentes.</p>` : ""}`
-        : `<a class="btn btn-green w-full" href="login.html">Entrar para participar</a>`;
+        : `<a class="btn btn-green w-full" href="login.html">Entrar para participar</a>${p.free_promo ? `<p class="pl-free">🎁 Deposite ${RS.money(p.free_min)} ou mais e ganhe 1 palpite grátis neste bolão.</p>` : ""}`;
     } else if (p.status === "settled") {
       foot = `<p class="pl-res">Placar final <b>${p.score_home} x ${p.score_away}</b> · ${p.winners
         ? `${p.winners} ${p.winners === 1 ? "palpite certo" : "palpites certos"}, ${RS.money(p.prize_each)} cada${p.winner_names?.length ? `<br><small>Ganhadores: ${p.winner_names.map(RS.esc).join(", ")}</small>` : ""}`
@@ -304,16 +305,37 @@ RS.pool = async () => {
     e.preventDefault();
     const p = list.find((x) => x.id === +f.dataset.pool), h = +f.h.value, a = +f.a.value;
     if (!p || !(h >= 0 && h <= 20 && a >= 0 && a <= 20)) return;
-    if (!confirm(`Confirmar palpite ${p.home} ${h} x ${a} ${p.away} por ${RS.money(p.entry)}?`)) return;
+    if (!confirm(`Confirmar palpite ${p.home} ${h} x ${a} ${p.away} ${p.free_ticket ? "(grátis)" : `por ${RS.money(p.entry)}`}?`)) return;
     const btn = RS.$("button", f);
     btn.disabled = true;
     try {
-      await RS.rpc("pool_join", { p_pool: p.id, p_home: h, p_away: a });
-      RS.toast(`Palpite ${h} x ${a} registrado. Boa sorte!`, "ok");
+      const r = await RS.rpc("pool_join", { p_pool: p.id, p_home: h, p_away: a });
+      RS.toast(`Palpite ${r?.free ? "grátis " : ""}${h} x ${a} registrado. Boa sorte!`, "ok");
       RS.refreshBalance();
       RS.pool();
     } catch (err) { RS.toast(err.message, "error"); btn.disabled = false; }
   });
+};
+
+// depois de uma aposta: convida para o bolão aberto mais barato em que o cliente ainda não entrou (1 vez por sessão)
+RS.poolNudge = async () => {
+  if (sessionStorage.getItem("rs-pool-nudge")) return;
+  const list = await RS.rpc("pools_list").catch(() => null);
+  const p = (list || []).filter((x) => x.can_join && !x.mine.length).sort((x, y) => y.free_ticket - x.free_ticket || x.entry - y.entry)[0];
+  if (!p) return;
+  sessionStorage.setItem("rs-pool-nudge", "1");
+  RS.$(".pl-nudge")?.remove();
+  const el = document.createElement("div");
+  el.className = "pl-nudge";
+  el.innerHTML = `<button class="pl-nudge-x" aria-label="Fechar">×</button>
+    <b>🏆 Bolão ${RS.esc(p.home)} x ${RS.esc(p.away)}</b>
+    <span>Prêmio de ${RS.money(p.prize)}. ${p.free_ticket ? "Seu palpite é grátis!" : `Entre por ${RS.money(p.entry)}.`}</span>
+    <button class="btn btn-green sm pl-nudge-go">${p.free_ticket ? "Dar palpite grátis" : "Dar meu palpite"}</button>`;
+  document.body.appendChild(el);
+  const close = () => el.remove();
+  RS.$(".pl-nudge-x", el).onclick = close;
+  RS.$(".pl-nudge-go", el).onclick = () => { close(); RS.pool(); };
+  setTimeout(close, 15000);
 };
 
 // guarda indicação (?ref=) e afiliado (?aff=) para enviar no cadastro
