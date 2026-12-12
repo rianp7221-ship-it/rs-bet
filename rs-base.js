@@ -317,13 +317,20 @@ RS.pool = async () => {
   });
 };
 
-// depois de uma aposta: convida para o bolão aberto mais barato em que o cliente ainda não entrou (1 vez por sessão)
-RS.poolNudge = async () => {
-  if (sessionStorage.getItem("rs-pool-nudge")) return;
-  const list = await RS.rpc("pools_list").catch(() => null);
-  const p = (list || []).filter((x) => x.can_join && !x.mine.length).sort((x, y) => y.free_ticket - x.free_ticket || x.entry - y.entry)[0];
+// convite ao bolão depois da aposta: aposta com time de bolão aberto sempre chama aquele bolão; senão, 1 vez por sessão o mais barato
+RS.poolNudge = async (teams = []) => {
+  const key = (n) => String(n || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  const bet = new Set(teams.map(key));
+  const generic = !sessionStorage.getItem("rs-pool-nudge");
+  if (!bet.size && !generic) return;
+  const list = ((await RS.rpc("pools_list").catch(() => null)) || []).filter((x) => x.can_join);
+  const order = (x, y) => x.mine.length - y.mine.length || y.free_ticket - x.free_ticket || x.entry - y.entry;
+  let p = list.filter((x) => bet.has(key(x.home)) || bet.has(key(x.away))).sort(order)[0];
+  if (!p && generic) {
+    p = list.filter((x) => !x.mine.length).sort(order)[0];
+    if (p) sessionStorage.setItem("rs-pool-nudge", "1");
+  }
   if (!p) return;
-  sessionStorage.setItem("rs-pool-nudge", "1");
   RS.$(".pl-nudge")?.remove();
   const el = document.createElement("div");
   el.className = "pl-nudge";
