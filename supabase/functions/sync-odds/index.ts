@@ -259,6 +259,7 @@ const NEAR_MS = 6 * 3600_000;
 const ROTATE = 6;
 // o /odds/live da API-Football às vezes vem parcial (uma leitura sem parte dos jogos, ~60 s): segura as últimas odds por até este prazo
 const ODDS_GAP_MS = 120_000;
+const LIVE_PAR = 16;
 const SOURCE_LOCKS = ["Mercado suspenso nas casas", "Mercado travado na fonte", "Odds desatualizadas na fonte"];
 const scoreChanged = (m: Started, home?: number | null, away?: number | null) =>
   home != null && away != null && m.score_home != null && m.score_away != null && (home !== m.score_home || away !== m.score_away);
@@ -349,9 +350,10 @@ async function run(req: Request, sb: Admin, body: { mode?: string; leagues?: unk
       const idle = new Set(ids.filter((m) => !m.period || ["NS", "TBD", "PST"].includes(m.period)).map((m) => m.external_id.split(":")[1]));
       const slot = Math.floor(Date.now() / 10_000);
       const statsFor = slot % LIVE_STATS_365 === 0 ? await bbStatMatches(sb, ids.map((m) => m.id)).catch(() => new Set<number>()) : new Set<number>();
-      for (const u of await feed.live([...byId.keys()], idle)) {
+      // jogos em paralelo: em sequência, 240 jogos levavam ~80 s por rodada e as odds passavam de 45 s (cadeado no site)
+      await pool(await feed.live([...byId.keys()], idle), LIVE_PAR, async (u) => {
         const m = byId.get(u.id);
-        if (!m) continue;
+        if (!m) return;
         // remarcado sem "PST" na fonte: segue "NS" com outra data. Volta a ser jogo aberto na data nova (bilhetes seguem valendo);
         // sem data nova e NOT_PLAYED_MS depois do horário, não foi realizado: anula as seleções como jogo adiado
         if (u.period === "NS" || u.period === "TBD") {
@@ -360,13 +362,13 @@ async function run(req: Request, sb: Admin, body: { mode?: string; leagues?: unk
             const { error } = await sb.from("matches").update({ status: "open", starts_at: new Date(next).toISOString(), period: null, minute: null,
               score_home: null, score_away: null, ht_home: null, ht_away: null, suspended_until: null, suspend_reason: null, synced_at: new Date().toISOString() }).eq("id", m.id);
             if (error) errors.push(`${m.home} x ${m.away}: ${error.message}`); else updated++;
-            continue;
+            return;
           }
           // horário revisado na fonte (mesmo que já passou) conta como o novo horário do jogo
           if (Date.now() - Math.max(was, next || 0) > NOT_PLAYED_MS) {
             const r = await sourceVoid(sb, feed, m, u.id);
             if (r.error) errors.push(`${m.home} x ${m.away}: ${r.error}`); else if (!r.waiting) settled++;
-            continue;
+            return;
           }
         }
         const patch: Record<string, unknown> = { synced_at: new Date().toISOString() };
@@ -414,7 +416,7 @@ async function run(req: Request, sb: Admin, body: { mode?: string; leagues?: unk
         else if (u.suspended) { patch.suspended_until = new Date(Date.now() + 30_000).toISOString(); patch.suspend_reason = u.suspended; }
         else if (!u.odds && !u.completed && !bridged) { patch.suspended_until = new Date(Date.now() + 30_000).toISOString(); patch.suspend_reason = "Mercado suspenso nas casas"; }
         const { error } = await sb.from("matches").update(patch).eq("id", m.id);
-        if (error) { errors.push(`${m.home} x ${m.away}: ${error.message}`); continue; }
+        if (error) { errors.push(`${m.home} x ${m.away}: ${error.message}`); return; }
         updated++;
         if (statsFor.has(m.id) && !u.completed && !u.cancelled && !u.voided && !idle.has(u.id)) await liveStats(sb, feed, m, u.id, slot);
         if (u.voided || u.cancelled) {
@@ -426,7 +428,7 @@ async function run(req: Request, sb: Admin, body: { mode?: string; leagues?: unk
           const r = await settleFinished(sb, feed, m, u.id, result);
           if (r.error) errors.push(`${m.home} x ${m.away}: ${r.error}`); else if (r.waiting) waiting++; else settled++;
         }
-      }
+      });
     } catch (e) {
       errors.push(`ao vivo: ${(e as Error).message}`);
     }
