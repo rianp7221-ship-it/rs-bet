@@ -272,6 +272,7 @@
     if (!fbs.some((f) => f.id === fbSel)) fbSel = null;
     if (!same || fbSel) renderSlip();
   }
+  let poolMatches = new Set();
   let matches = [], sport = "Popular", view = "all", league = null, lt = "games", query = "", dayOff = 0, mode = "multi", stakeVal = localStorage.getItem("rs-def-stake") || "", sysK = 2;
   // Sistema: cada combinação de k seleções vira uma múltipla separada
   const MAXC = 40;
@@ -333,7 +334,16 @@
     loadMarkets([...slip.keys()]);
     lastFull = Date.now();
     paint();
+    loadPools();
     await loadBoost();
+  }
+  // jogo com bolão aberto vai para o primeiro card grande do Início
+  async function loadPools() {
+    const list = await RS.rpc("pools_list").catch(() => null);
+    const ids = new Set((list || []).filter((p) => p.can_join).map((p) => p.match_id));
+    if ([...ids].join() === [...poolMatches].join()) return;
+    poolMatches = ids;
+    paint();
   }
   async function loadBoost() {
     boost = await RS.rpc("boost_today").catch(() => null);
@@ -593,7 +603,9 @@
     }
 
     const home = view === "all" && sport === "Popular" && !league && !query;
-    const top = featPick(matches.filter((m) => m.sport === "Futebol" && !live(m) && !suspended(m)));
+    const pre = matches.filter((m) => m.sport === "Futebol" && !live(m) && !suspended(m));
+    const pinned = pre.filter((m) => poolMatches.has(m.id));
+    const top = [...pinned, ...featPick(pre).filter((m) => !poolMatches.has(m.id))].slice(0, 6);
     RS.$("#feat-cards").classList.toggle("hidden", !home || !top.length);
     featTop = home ? top : null;
     RS.morph(RS.$("#feat-cards"), home ? top.map(feat).join("") : "");
