@@ -272,6 +272,7 @@
     if (!fbs.some((f) => f.id === fbSel)) fbSel = null;
     if (!same || fbSel) renderSlip();
   }
+  let poolMatches = new Set();
   let matches = [], sport = "Popular", view = "all", league = null, lt = "games", query = "", dayOff = 0, mode = "multi", stakeVal = localStorage.getItem("rs-def-stake") || "", sysK = 2;
   // Sistema: cada combinação de k seleções vira uma múltipla separada
   const MAXC = 40;
@@ -333,7 +334,16 @@
     loadMarkets([...slip.keys()]);
     lastFull = Date.now();
     paint();
+    loadPools();
     await loadBoost();
+  }
+  // jogo com bolão aberto fica em primeiro na lista do Início, mesmo se for de outro dia
+  async function loadPools() {
+    const list = await RS.rpc("pools_list").catch(() => null);
+    const ids = new Set((list || []).filter((p) => p.can_join).map((p) => p.match_id));
+    if ([...ids].join() === [...poolMatches].join()) return;
+    poolMatches = ids;
+    paint();
   }
   async function loadBoost() {
     boost = await RS.rpc("boost_today").catch(() => null);
@@ -546,7 +556,7 @@
       (sport === "Popular" ? league || q || m.sport === "Futebol" : m.sport === sport) &&
       (!league || (m.league === league && (lt !== "live" || live(m)))) &&
       (!q || `${m.home} ${m.away} ${m.league} ${lname(m.league)}`.toLowerCase().includes(q)) &&
-      ((view === "all" && (league || q || mainDay(m))) ||
+      ((view === "all" && (league || q || mainDay(m) || (sport === "Popular" && poolMatches.has(m.id) && !live(m)))) ||
         (view === "live" && live(m)) ||
         (view === "today" && (live(m) || sameDay(m.starts_at, 0))) ||
         (view === "week" && sameDay(m.starts_at, dayOff)) ||
@@ -619,7 +629,7 @@
 
     const rows = visible();
     const reset = home ? "" : `<div class="filter-bar"><button class="btn btn-outline sm" data-view="all">Ver todos os jogos</button></div>`;
-    RS.morph(list, reset + (rows.length ? (league ? rows.map(row).join("") : groups(rows))
+    RS.morph(list, reset + (rows.length ? (league ? rows.map(row).join("") : home ? groups(rows, true) : groups(rows))
       : `<p class="empty">${view === "fav" ? "Toque na estrela de um jogo para salvá-lo nos favoritos." : view === "all" && !league && !query ? "Nenhum jogo hoje. Veja os próximos dias no Calendário." : league ? "Sem jogos abertos nesta liga agora. A próxima rodada aparece aqui assim que as odds abrirem." : "Nenhum jogo disponível no momento."}</p>`));
     renderMv();
   }
@@ -632,10 +642,12 @@
   };
 
   // lista separada por campeonato, ligas principais primeiro
-  function groups(rows) {
+  function groups(rows, pin) {
     const by = new Map();
     rows.forEach((m) => { if (!by.has(m.league)) by.set(m.league, []); by.get(m.league).push(m); });
-    return [...by].sort((a, b) => rank(a[0]) - rank(b[0]) || b[1].length - a[1].length)
+    const pinned = (ms) => (pin && ms.some((m) => poolMatches.has(m.id)) ? 0 : 1);
+    if (pin) by.forEach((ms) => ms.sort((a, b) => poolMatches.has(b.id) - poolMatches.has(a.id)));
+    return [...by].sort((a, b) => pinned(a[1]) - pinned(b[1]) || rank(a[0]) - rank(b[0]) || b[1].length - a[1].length)
       .map(([l, ms]) => `<section class="lg-group"><button class="lg-bar" data-league="${RS.esc(l)}"><span class="comp-ico">${lico(l)}</span>
         <b>${RS.esc(lname(l))}</b><em>${ms.length}</em>${cols(ms)}</button>${ms.map(row).join("")}</section>`).join("");
   }
