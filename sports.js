@@ -796,6 +796,8 @@
 
   const btnTxt = (t) => { placing = t; const b = RS.$("#place"); if (b) { b.disabled = true; b.innerHTML = `<b>${t}</b>`; } };
 
+  const betTeams = (sel) => sel.flatMap((x) => { const m = matches.find((y) => y.id === x.match_id); return m ? [m.home, m.away] : []; });
+
   async function place(multi, k = 0) {
     if (placing) return;
     if (!(await RS.user())) { location.href = "login.html"; return; }
@@ -805,6 +807,7 @@
     btnTxt("Enviando aposta…");
     const sel = [...slip.entries()].map(([match_id, s]) => ({ match_id, market: s.market, pick: s.pick }));
     const groups = k ? kComb(sel, k) : multi ? [sel] : sel.map((s) => [s]);
+    const teams = betTeams(sel);
     const ok = [];
     try {
       for (const g of groups) {
@@ -823,7 +826,7 @@
       if (k) slip.clear();
       RS.toast(ok.length > 1 ? `${ok.length} apostas feitas! Boa sorte.` : `Aposta #${ok[0]} feita! Boa sorte.`, "ok");
       document.body.classList.remove("slip-open");
-      setTimeout(() => RS.poolNudge?.(), 1500);
+      setTimeout(() => RS.poolNudge?.(teams), 1500);
     } catch (e) {
       RS.toast((ok.length ? `${ok.length} aposta(s) feita(s). ` : "") + e.message, "error");
     }
@@ -839,6 +842,8 @@
       const id = await RS.rpc("place_freebet", { p_selections: sel, p_reward: fb.id });
       slip.clear(); fbSel = null;
       RS.toast(`Aposta grátis #${id} feita! Boa sorte.`, "ok");
+      const teams = betTeams(sel);
+      setTimeout(() => RS.poolNudge?.(teams), 1500);
       document.body.classList.remove("slip-open");
     } catch (e) { RS.toast(e.message, "error"); }
     placing = "";
