@@ -14,7 +14,7 @@
     const { can, act, table, head } = A();
     main().innerHTML = head("Usuários", can("users.message") ? `<button class="btn btn-outline" id="u-msg-all">Mensagem para todos</button>` : "") + `
       <div class="filters panel">
-        <input class="input" id="u-q" placeholder="E-mail, usuário, ID ou IP" style="min-width:220px">
+        <input class="input" id="u-q" placeholder="Nome, e-mail, ID ou IP" style="min-width:220px">
         <select class="input" id="u-st"><option value="">Todos</option><option value="ativo">Ativos</option><option value="bloqueado">Bloqueados</option><option value="equipe">Equipe</option></select>
         <select class="input" id="u-risk"><option value="">Qualquer risco</option><option value="baixo">Risco baixo</option><option value="medio">Risco médio</option><option value="alto">Risco alto</option></select>
         <select class="input" id="u-ord"><option value="nome">Nome (A–Z)</option><option value="">Mais recentes</option><option value="saldo">Maior saldo</option></select>
@@ -36,11 +36,12 @@
       shown = shown.concat(r.rows);
       RS.$("#u-list").innerHTML = `<p class="muted small" style="margin-bottom:6px">${shown.length < r.total ? `${shown.length} de ` : ""}${r.total} usuário(s)</p>` + table(
         ["Usuário", "Saldo", "Depósitos", "Bilhetes", "Risco", "País", "Último acesso", ""], shown.map((u) => [
-          `<a href="#" data-open-user="${u.id}" style="color:var(--primary)"><b>${esc(u.username || "")}</b></a><br><small>${esc(u.email)}</small>
+          `<a href="#" data-open-user="${u.id}" style="color:var(--primary)"><b>${esc(u.full_name || u.email)}</b></a>${u.full_name ? `<br><small>${esc(u.email)}</small>` : ""}
            ${u.staff_role ? `<span class="badge b-won">${u.staff_role}</span>` : ""}${u.blocked ? ' <span class="badge b-lost">bloqueado</span>' : ""}${u.excluded ? ' <span class="badge b-pending">em pausa</span>' : ""}${u.referral_banned ? ' <span class="badge b-lost">fora da indicação</span>' : ""}`,
           M(u.balance), M(u.deposits), u.bets_count, `<span class="badge ${u.risk_level === "alto" ? "sev-critica" : u.risk_level === "medio" ? "sev-alta" : ""}">${RISK[u.risk_level]}</span>`,
           esc(u.country), (u.last_login_at ? RS.date(u.last_login_at) : "-") + (u.last_ip ? `<br><a href="#" data-ip="${esc(u.last_ip)}" class="small" style="color:var(--primary)">${esc(u.last_ip)}</a>` : "")
-            + (u.same_ip ? `<br><span class="badge sev-alta">IP igual a ${u.same_ip} conta(s)</span>` : ""),
+            + (u.same_ip ? `<br><span class="badge sev-alta">IP igual a ${u.same_ip} conta(s)</span>`
+              + (u.same_ip_users || []).map((o) => `<br><a href="#" data-open-user="${o.id}" class="small" style="color:var(--primary)">${esc(o.full_name || o.email)}</a>${o.full_name ? ` <small class="muted">${esc(o.email)}</small>` : ""}`).join("") : ""),
           `<button class="btn sm" data-open-user="${u.id}">Abrir</button>`]), "Nenhum usuário encontrado.")
         + (shown.length < r.total ? `<button class="btn btn-outline w-full" id="u-more" style="margin-top:10px">Carregar mais (${r.total - shown.length})</button>` : "");
       RS.$("#u-more")?.addEventListener("click", (e) => { e.target.disabled = true; load(true); });
@@ -79,7 +80,7 @@
     const { can, act, ask, table, head, badge } = A();
     const d = await RS.rpc("admin_user_profile", { p_user: id });
     const p = d.profile, t = d.totals, l = d.limits || {};
-    main().innerHTML = head(`${esc(p.username || p.email)}`, `<button class="btn btn-outline" data-back>← Voltar</button>`) + `
+    main().innerHTML = head(`${esc(p.full_name || p.email)}`, `<button class="btn btn-outline" data-back>← Voltar</button>`) + `
       <div class="panel"><p><b>${esc(p.email)}</b> · ID <code>${p.id}</code></p>
         <p style="margin-top:6px">${p.blocked ? '<span class="badge b-lost">bloqueado</span> ' : '<span class="badge b-won">ativo</span> '}
           <span class="badge ${p.risk_level === "alto" ? "sev-critica" : p.risk_level === "medio" ? "sev-alta" : ""}">risco ${RISK[p.risk_level]}</span>
