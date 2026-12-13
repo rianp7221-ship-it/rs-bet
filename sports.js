@@ -646,8 +646,11 @@
     const by = new Map();
     rows.forEach((m) => { if (!by.has(m.league)) by.set(m.league, []); by.get(m.league).push(m); });
     const pinned = (ms) => (ms.some((m) => poolMatches.has(m.id)) ? 0 : 1);
-    by.forEach((ms) => ms.sort((a, b) => poolMatches.has(b.id) - poolMatches.has(a.id)));
-    return [...by].sort((a, b) => pinned(a[1]) - pinned(b[1]) || rank(a[0]) - rank(b[0]) || b[1].length - a[1].length)
+    // ao vivo sem odds da fonte (ligas pequenas) vai para o fim: primeiro o que dá para apostar
+    const noLive = (m) => live(m) && !!m.external_id && (!m.odds_at || Date.now() - new Date(m.odds_at) > 300_000);
+    const dead = (ms) => (ms.every(noLive) ? 1 : 0);
+    by.forEach((ms) => ms.sort((a, b) => poolMatches.has(b.id) - poolMatches.has(a.id) || noLive(a) - noLive(b)));
+    return [...by].sort((a, b) => pinned(a[1]) - pinned(b[1]) || dead(a[1]) - dead(b[1]) || rank(a[0]) - rank(b[0]) || b[1].length - a[1].length)
       .map(([l, ms]) => `<section class="lg-group"><button class="lg-bar" data-league="${RS.esc(l)}"><span class="comp-ico">${lico(l)}</span>
         <b>${RS.esc(lname(l))}</b><em>${ms.length}</em>${cols(ms)}</button>${ms.map(row).join("")}</section>`).join("");
   }
