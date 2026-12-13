@@ -93,6 +93,8 @@ async function waitStats(sb: any, m: Started): Promise<boolean> {
   return need;
 }
 const RESCHEDULED_MS = 15 * 60_000, NOT_PLAYED_MS = 6 * 3600_000;
+// liga sem 365Scores para conferir: a API-Football às vezes deixa "NS"/"PST" por horas e só depois publica o placar (ex.: La Fama x Caiquetio)
+const NOT_PLAYED_NO365_MS = 24 * 3600_000;
 // jogo adiado ou cancelado na fonte: seleções viram odd 1 (devolvidas) e o resto do bilhete segue
 // deno-lint-ignore no-explicit-any
 async function voidMatch(sb: any, id: number): Promise<string | null> {
@@ -195,7 +197,7 @@ async function settleFinished(sb: any, feed: { corners?: (id: string) => Promise
 // antes de anular confere no 365Scores. Encerrado lá = liquida com o placar de lá; adiado lá ou NOT_PLAYED_MS sem acontecer = anula;
 // senão segue suspenso e é conferido de novo na próxima rodada
 // deno-lint-ignore no-explicit-any
-async function sourceVoid(sb: any, feed: { corners?: (id: string) => Promise<FeedStats | null> }, m: Started, fixture: string): Promise<{ error?: string; waiting?: boolean }> {
+async function sourceVoid(sb: any, feed: { corners?: (id: string) => Promise<FeedStats | null> }, m: Started, fixture: string, from = Date.parse(m.starts_at)): Promise<{ error?: string; waiting?: boolean }> {
   const r = await result365(m).catch(() => null);
   if (r?.done) {
     const { error } = await sb.from("matches").update({ ext365_id: r.id, score_home: r.home, score_away: r.away,
@@ -203,7 +205,7 @@ async function sourceVoid(sb: any, feed: { corners?: (id: string) => Promise<Fee
     if (error) return { error: error.message };
     return settleFinished(sb, feed, { ...m, ext365_id: r.id }, fixture, r.home > r.away ? "home" : r.home < r.away ? "away" : "draw");
   }
-  if (!r?.void && Date.now() - Date.parse(m.starts_at) <= NOT_PLAYED_MS) return { waiting: true };
+  if (!r?.void && Date.now() - from <= (r ? NOT_PLAYED_MS : NOT_PLAYED_NO365_MS)) return { waiting: true };
   const e = await voidMatch(sb, m.id);
   return { error: e ?? undefined };
 }
@@ -418,7 +420,7 @@ async function run(req: Request, sb: Admin, body: { mode?: string; leagues?: unk
           }
           // horário revisado na fonte (mesmo que já passou) conta como o novo horário do jogo
           if (Date.now() - Math.max(was, next || 0) > NOT_PLAYED_MS) {
-            const r = await sourceVoid(sb, feed, m, u.id);
+            const r = await sourceVoid(sb, feed, m, u.id, Math.max(was, next || 0));
             if (r.error) errors.push(`${m.home} x ${m.away}: ${r.error}`); else if (!r.waiting) settled++;
             return;
           }
