@@ -59,7 +59,7 @@
   const recentMeta = () => { try { return JSON.parse(localStorage.getItem(MKEY) || "{}"); } catch { return {}; } };
   function recent() {
     const meta = recentMeta();
-    fill("recent-tiles", recentIds().map((id) => (id.startsWith("pf:") ? (meta[id] ? pfTile({ id, ...meta[id] }) : "") : intTile(id))).join(""));
+    fill("recent-tiles", recentIds().map((id) => (/^(pf|nx|fg):/.test(id) ? (meta[id] ? pfTile({ id, ...meta[id] }) : "") : intTile(id))).join(""));
   }
   function remember(id, info) {
     const ids = [id, ...recentIds().filter((x) => x !== id)].slice(0, 12);
@@ -82,7 +82,7 @@
     document.body.appendChild(ov);
     document.body.style.overflow = "hidden";
     ov.querySelector("button").onclick = () => { ov.remove(); document.body.style.overflow = ""; RS.refreshBalance(); };
-    const { data, error } = await sb.functions.invoke("playfiver", { body: { action: "launch", game: id } });
+    const { data, error } = await sb.functions.invoke(id.startsWith("nx:") ? "nexus" : id.startsWith("fg:") ? "fivergames" : "playfiver", { body: { action: "launch", game: id } });
     const err = error ? (await error.context?.json?.().catch(() => null))?.error || "Não foi possível abrir o jogo." : null;
     if (err) { ov.remove(); document.body.style.overflow = ""; RS.toast(err, "error"); return; }
     ov.querySelector("b").textContent = data.name;
@@ -201,7 +201,7 @@
   new MutationObserver(() => show()).observe(root.querySelector(".cs-orig"), { attributes: true, subtree: true, attributeFilter: ["style"] });
   recent();
   loadFeat();
-  sb.from("casino_providers").select("id,name,image").like("id", "pf-%").eq("active", true).order("name").then(({ data }) => {
+  sb.from("casino_providers").select("id,name,image").or("id.like.pf-%,id.like.nx-%,id.like.fg-%").eq("active", true).order("name").then(({ data }) => {
     provs = data || [];
     if (!provs.length) return;
     prov.insertAdjacentHTML("beforeend", provs.map((p) => `<option value="${esc(p.id)}">${esc(nice(p.name))}</option>`).join(""));
