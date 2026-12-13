@@ -164,7 +164,7 @@ const afCountry = (l: AfFixture["league"]) => {
   try { if (c?.length === 2) return ptRegion.of(c.toUpperCase()) ?? l.country; } catch { /* código desconhecido */ }
   return l.country;
 };
-const afName = (l: AfFixture["league"]) =>
+export const afName = (l: AfFixture["league"]) =>
   AF_LEAGUE[l.id] ?? (AF_BASE.has(String(l.id)) || !l.country || l.country === "World" ? l.name : `${l.name} ${afCountry(l)}`);
 // mercados extras: nomes do pré-jogo (/odds) e do ao vivo (/odds/live)
 const AF_OU = ["Goals Over/Under", "Match Goals"];

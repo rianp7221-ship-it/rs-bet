@@ -176,12 +176,16 @@
       const { data } = await sb.from("transactions").select("*, profiles(email, risk_level)").eq("type", "withdraw").eq("status", "pending").order("created_at");
       const rows = data || [];
       const sum = rows.reduce((a, t) => a + Math.abs(t.amount), 0);
+      // chave PIX já usada por outra conta (indicado sacando para o padrinho, multi-contas)
+      const keys = [...new Set(rows.map((t) => t.pix_key).filter(Boolean))];
+      const { data: same } = keys.length ? await sb.from("transactions").select("user_id, pix_key, profiles(email)").in("pix_key", keys) : { data: [] };
+      const shared = (t) => [...new Set((same || []).filter((o) => o.pix_key === t.pix_key && o.user_id !== t.user_id).map((o) => o.profiles?.email || o.user_id))];
       RS.$("#f-body").innerHTML = `<p class="muted" style="margin-bottom:8px">${rows.length} saque(s) aguardando · ${M(sum)}. Fila rápida = sem risco e abaixo do limite; manual = motivos ao lado; 2 aprovadores = valor alto.</p>` +
         table(["#", "Jogador", "Valor", "Pedido em", "Fila", "Motivos", ""], rows.map((t) => [t.id,
           `<a href="#" data-open-user="${t.user_id}" style="color:var(--primary)">${esc(t.profiles?.email || "")}</a><br><small>risco ${esc(t.profiles?.risk_level || "")}</small>`,
           `<b>${M(Math.abs(t.amount))}</b>`, RS.date(t.created_at),
           `<span class="badge ${(LEVEL[t.review_level] || ["", ""])[1]}">${(LEVEL[t.review_level] || ["Manual"])[0]}</span>${t.first_approver ? "<br><small>1ª aprovação feita</small>" : ""}`,
-          `<small>${esc(t.review_notes || "-")}</small>${t.payout_status ? `<br><span class="badge ${t.payout_status === "failed" ? "b-lost" : "b-pending"}">${PAYOUT[t.payout_status]}</span>${t.payout_error ? ` <small>${esc(t.payout_error)}</small>` : ""}` : ""}${t.pix_key ? `<br><small>PIX (${esc(t.pix_key_type)}): <b>${esc(t.pix_key)}</b></small> <button class="btn sm btn-outline" data-copy="${esc(t.pix_key)}">Copiar</button>` : "<br><small>sem chave PIX informada</small>"}`,
+          `<small>${esc(t.review_notes || "-")}</small>${t.payout_status ? `<br><span class="badge ${t.payout_status === "failed" ? "b-lost" : "b-pending"}">${PAYOUT[t.payout_status]}</span>${t.payout_error ? ` <small>${esc(t.payout_error)}</small>` : ""}` : ""}${t.pix_key ? `<br><small>PIX (${esc(t.pix_key_type)}): <b>${esc(t.pix_key)}</b></small> <button class="btn sm btn-outline" data-copy="${esc(t.pix_key)}">Copiar</button>${shared(t).length ? `<br><span class="badge b-lost">Chave PIX de outra conta</span> <small>${shared(t).map(esc).join(", ")}</small>` : ""}` : "<br><small>sem chave PIX informada</small>"}`,
           t.payout_status === "sending" ? "<small>Enviando pelo gateway…</small>" : can("finance.manage") ? `<button class="btn sm btn-green" data-ok="${t.id}">${t.review_level === "dupla" && !t.first_approver ? "1ª aprovação" : "Aprovar e pagar"}</button><button class="btn sm danger" data-no="${t.id}">Recusar</button>` : ""]),
           "Nenhum saque na fila.");
     }

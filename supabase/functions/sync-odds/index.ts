@@ -4,7 +4,7 @@
 // ou { mode: "basket" } / { mode: "basket_live" } (basquete pela 365Scores com odds da Bet365, ver runBasket e runBasketLive).
 // No full com muitas ligas, a função chama a si mesma com { mode: "full", leagues: [...] } em grupos (limite de CPU por execução).
 import { adminClient, cors, json } from "../_shared/auth.ts";
-import { getProvider, type Markets } from "../_shared/providers.ts";
+import { afName, getProvider, type Markets } from "../_shared/providers.ts";
 import { BK_EXT, bkDone, bkLeague, bkLeagueLogo, bkLines, bkList, bkScore, bkTeamLogo, bkVoid, type List365 } from "../_shared/basket.ts";
 import { adjustMarkets, adjustOdds, capMarkets, capOdds, overCap, shiftOdds, type Adjust } from "../_shared/adjust.ts";
 import { coverage365, listed365, type MatchRef, result365, stats365, teamForm365, teams365, type TeamForm } from "../_shared/stats365.ts";
@@ -100,7 +100,7 @@ async function voidMatch(sb: any, id: number): Promise<string | null> {
   return error?.message ?? null;
 }
 
-// jogo criado à mão (sem external_id, ex.: só para o bolão): resultado pelo 365Scores, 1 vez por minuto
+// jogo criado à mão (sem external_id, ex.: só para o bolão): resultado pelo 365Scores, 1 vez por minuto (cron rotate, que nunca é pulado pela trava do ao vivo)
 // deno-lint-ignore no-explicit-any
 async function manual365(sb: any, errors: string[]): Promise<number> {
   const { data } = await sb.from("matches").select("id, home, away, starts_at, status, ext365_id")
@@ -259,6 +259,7 @@ const NEAR_MS = 6 * 3600_000;
 const ROTATE = 6;
 // o /odds/live da API-Football às vezes vem parcial (uma leitura sem parte dos jogos, ~60 s): segura as últimas odds por até este prazo
 const ODDS_GAP_MS = 120_000;
+const LIVE_PAR = 16, LIVE_BUSY_MS = 90_000;
 const SOURCE_LOCKS = ["Mercado suspenso nas casas", "Mercado travado na fonte", "Odds desatualizadas na fonte"];
 const scoreChanged = (m: Started, home?: number | null, away?: number | null) =>
   home != null && away != null && m.score_home != null && m.score_away != null && (home !== m.score_home || away !== m.score_away);
@@ -280,12 +281,61 @@ Deno.serve(async (req) => {
   if (body?.mode === "model") return runModel(sb);
   if (body?.mode === "basket") return runBasket(sb);
   if (body?.mode === "basket_live") return runBasketLive(sb);
+  if (body?.mode === "pool_find" || body?.mode === "pool_add") return poolGame(sb, body as { mode: string; date?: string; fixture?: number });
   if (body?.mode !== "live" && body?.mode !== "rotate" && !Array.isArray(body?.leagues) && req.headers.get("x-cron-secret")) {
     EdgeRuntime.waitUntil(run(req, sb, body).catch((e) => console.error("sync-odds full", e)));
     return json({ modo: "full", segundo_plano: true }, 202);
   }
+  // ao vivo do cron também em segundo plano (pg_net espera o lote inteiro: segurava o próximo ao vivo por ~80 s e as odds venciam);
+  // uma rodada por vez: a seguinte pula enquanto a anterior não termina (até LIVE_BUSY_MS)
+  if (body?.mode === "live" && req.headers.get("x-cron-secret")) {
+    // trava atômica: só uma chamada consegue trocar o valor livre (0 ou vencido) pelo próprio carimbo
+    const t = Date.now();
+    await sb.from("settings").upsert({ key: "live_busy", value: 0, label: "Ao vivo em andamento (sync-odds) — não editar" }, { onConflict: "key", ignoreDuplicates: true });
+    const { data: got } = await sb.from("settings").update({ value: t, updated_at: new Date().toISOString() })
+      .eq("key", "live_busy").lt("value", t - LIVE_BUSY_MS).select("key");
+    if (!got?.length) return json({ modo: "live", pulado: "rodada anterior em andamento" });
+    const free = () => sb.from("settings").update({ value: 0 }).eq("key", "live_busy").eq("value", t);
+    EdgeRuntime.waitUntil(run(req, sb, body).catch((e) => console.error("sync-odds live", e)).finally(free));
+    return json({ modo: "live", segundo_plano: true }, 202);
+  }
   return run(req, sb, body);
 });
+
+// Admin → Bolão: jogos de qualquer data (a busca normal só traz 7 dias e só jogos com odds); o jogo entra sem odds e a sincronização completa as odds depois
+// deno-lint-ignore no-explicit-any
+async function poolGame(sb: any, body: { mode: string; date?: string; fixture?: number }): Promise<Response> {
+  const key = Deno.env.get("API_FOOTBALL_KEY") || Deno.env.get("ODDS_API_KEY");
+  if (!key) return json({ error: "API-Football não configurada" });
+  // deno-lint-ignore no-explicit-any
+  const af = async (path: string): Promise<any[]> => {
+    const r = await fetch(`https://v3.football.api-sports.io${path}`, { headers: { "x-apisports-key": key } });
+    if (!r.ok) throw new Error(`API-Football ${r.status}`);
+    return (await r.json()).response ?? [];
+  };
+  try {
+    if (body.mode === "pool_find") {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(body.date ?? "")) return json({ error: "Data inválida" });
+      const soon = Date.now() + 10 * 60e3;
+      const fx = (await af(`/fixtures?date=${body.date}&timezone=America/Sao_Paulo`))
+        .filter((f) => ["NS", "TBD"].includes(f.fixture.status.short) && new Date(f.fixture.date).getTime() > soon);
+      return json({ jogos: fx.map((f) => ({ fixture: f.fixture.id, starts_at: f.fixture.date, home: f.teams.home.name, away: f.teams.away.name, league: afName(f.league) }))
+        .sort((a, b) => a.starts_at.localeCompare(b.starts_at)) });
+    }
+    const [f] = await af(`/fixtures?id=${Number(body.fixture)}`);
+    if (!f) return json({ error: "Jogo não encontrado na API" });
+    const ext = `af${f.league.id}:${f.fixture.id}`;
+    const { data: cur } = await sb.from("matches").select("id, status").eq("external_id", ext).maybeSingle();
+    if (cur) return json({ id: cur.id, status: cur.status });
+    const { data, error } = await sb.from("matches").insert({
+      external_id: ext, sport: "Futebol", league: afName(f.league), home: f.teams.home.name, away: f.teams.away.name, starts_at: f.fixture.date, status: "open",
+      home_logo: await mirrorLogo(sb, f.teams.home.logo), away_logo: await mirrorLogo(sb, f.teams.away.logo), league_logo: await mirrorLogo(sb, f.league.logo),
+    }).select("id").single();
+    return error ? json({ error: error.message }) : json({ id: data.id, status: "open" });
+  } catch (e) {
+    return json({ error: (e as Error).message });
+  }
+}
 
 type Admin = Exclude<Awaited<ReturnType<typeof adminClient>>, Response>;
 async function run(req: Request, sb: Admin, body: { mode?: string; leagues?: unknown[] } | null): Promise<Response> {
@@ -335,7 +385,7 @@ async function run(req: Request, sb: Admin, body: { mode?: string; leagues?: unk
   const rem = cfg?.find((c) => c.key === "feed_remaining");
   const lim = Number(cfg?.find((c) => c.key === "feed_limit")?.value) || 7500;
 
-  if (mode === "live" && Math.floor(Date.now() / 10_000) % 6 === 0) settled += await manual365(sb, errors).catch((e) => { errors.push(`manual: ${e.message}`); return 0; });
+  if (rotate) settled += await manual365(sb, errors).catch((e) => { errors.push(`manual: ${e.message}`); return 0; });
   // ao vivo com feed próprio: 1 rodada para todos os jogos (placar, odds, suspensão e resultado)
   if (mode === "live" && feed.live) {
     const ids = [...startedBySport.values()].flat();
@@ -344,14 +394,18 @@ async function run(req: Request, sb: Admin, body: { mode?: string; leagues?: unk
       return json({ modo: mode, pulado: "cota diária da API quase no fim", creditos_restantes: rem.value, errors });
     }
     const byId = new Map(ids.map((m) => [m.external_id.split(":")[1], m]));
+    const ms: Record<string, number> = {};
     try {
       // jogos que ainda não começaram ou foram adiados: entram no "ao vivo" quando começam; por id só 1 vez por minuto
       const idle = new Set(ids.filter((m) => !m.period || ["NS", "TBD", "PST"].includes(m.period)).map((m) => m.external_id.split(":")[1]));
       const slot = Math.floor(Date.now() / 10_000);
       const statsFor = slot % LIVE_STATS_365 === 0 ? await bbStatMatches(sb, ids.map((m) => m.id)).catch(() => new Set<number>()) : new Set<number>();
-      for (const u of await feed.live([...byId.keys()], idle)) {
+      // jogos em paralelo: em sequência, 240 jogos levavam ~80 s por rodada e as odds passavam de 45 s (cadeado no site)
+      const t0 = Date.now(), ups = await feed.live([...byId.keys()], idle);
+      ms.fonte = Date.now() - t0;
+      await pool(ups, LIVE_PAR, async (u) => {
         const m = byId.get(u.id);
-        if (!m) continue;
+        if (!m) return;
         // remarcado sem "PST" na fonte: segue "NS" com outra data. Volta a ser jogo aberto na data nova (bilhetes seguem valendo);
         // sem data nova e NOT_PLAYED_MS depois do horário, não foi realizado: anula as seleções como jogo adiado
         if (u.period === "NS" || u.period === "TBD") {
@@ -360,13 +414,13 @@ async function run(req: Request, sb: Admin, body: { mode?: string; leagues?: unk
             const { error } = await sb.from("matches").update({ status: "open", starts_at: new Date(next).toISOString(), period: null, minute: null,
               score_home: null, score_away: null, ht_home: null, ht_away: null, suspended_until: null, suspend_reason: null, synced_at: new Date().toISOString() }).eq("id", m.id);
             if (error) errors.push(`${m.home} x ${m.away}: ${error.message}`); else updated++;
-            continue;
+            return;
           }
           // horário revisado na fonte (mesmo que já passou) conta como o novo horário do jogo
           if (Date.now() - Math.max(was, next || 0) > NOT_PLAYED_MS) {
             const r = await sourceVoid(sb, feed, m, u.id);
             if (r.error) errors.push(`${m.home} x ${m.away}: ${r.error}`); else if (!r.waiting) settled++;
-            continue;
+            return;
           }
         }
         const patch: Record<string, unknown> = { synced_at: new Date().toISOString() };
@@ -414,7 +468,7 @@ async function run(req: Request, sb: Admin, body: { mode?: string; leagues?: unk
         else if (u.suspended) { patch.suspended_until = new Date(Date.now() + 30_000).toISOString(); patch.suspend_reason = u.suspended; }
         else if (!u.odds && !u.completed && !bridged) { patch.suspended_until = new Date(Date.now() + 30_000).toISOString(); patch.suspend_reason = "Mercado suspenso nas casas"; }
         const { error } = await sb.from("matches").update(patch).eq("id", m.id);
-        if (error) { errors.push(`${m.home} x ${m.away}: ${error.message}`); continue; }
+        if (error) { errors.push(`${m.home} x ${m.away}: ${error.message}`); return; }
         updated++;
         if (statsFor.has(m.id) && !u.completed && !u.cancelled && !u.voided && !idle.has(u.id)) await liveStats(sb, feed, m, u.id, slot);
         if (u.voided || u.cancelled) {
@@ -426,12 +480,13 @@ async function run(req: Request, sb: Admin, body: { mode?: string; leagues?: unk
           const r = await settleFinished(sb, feed, m, u.id, result);
           if (r.error) errors.push(`${m.home} x ${m.away}: ${r.error}`); else if (r.waiting) waiting++; else settled++;
         }
-      }
+      });
+      ms.jogos = Date.now() - t0 - ms.fonte;
     } catch (e) {
       errors.push(`ao vivo: ${(e as Error).message}`);
     }
     await saveRemaining();
-    return json({ modo: mode, jogos_atualizados: updated, jogos_liquidados: settled, aguardando_estatisticas: waiting, creditos_restantes: feed.remaining(), errors });
+    return json({ modo: mode, jogos_atualizados: updated, jogos_liquidados: settled, aguardando_estatisticas: waiting, creditos_restantes: feed.remaining(), ms, errors });
   }
 
   if (rem && Number(rem.value) < fullReserve(lim) && freshRemaining(rem.updated_at)) {

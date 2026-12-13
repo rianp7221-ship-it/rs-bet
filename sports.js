@@ -272,6 +272,7 @@
     if (!fbs.some((f) => f.id === fbSel)) fbSel = null;
     if (!same || fbSel) renderSlip();
   }
+  let poolMatches = new Set();
   let matches = [], sport = "Popular", view = "all", league = null, lt = "games", query = "", dayOff = 0, mode = "multi", stakeVal = localStorage.getItem("rs-def-stake") || "", sysK = 2;
   // Sistema: cada combinação de k seleções vira uma múltipla separada
   const MAXC = 40;
@@ -333,7 +334,16 @@
     loadMarkets([...slip.keys()]);
     lastFull = Date.now();
     paint();
+    loadPools();
     await loadBoost();
+  }
+  // jogo com bolão aberto fica em primeiro na lista do dia dele (Próximos, Calendário, Hoje)
+  async function loadPools() {
+    const list = await RS.rpc("pools_list").catch(() => null);
+    const ids = new Set((list || []).filter((p) => p.can_join).map((p) => p.match_id));
+    if ([...ids].join() === [...poolMatches].join()) return;
+    poolMatches = ids;
+    paint();
   }
   async function loadBoost() {
     boost = await RS.rpc("boost_today").catch(() => null);
@@ -635,7 +645,12 @@
   function groups(rows) {
     const by = new Map();
     rows.forEach((m) => { if (!by.has(m.league)) by.set(m.league, []); by.get(m.league).push(m); });
-    return [...by].sort((a, b) => rank(a[0]) - rank(b[0]) || b[1].length - a[1].length)
+    const pinned = (ms) => (ms.some((m) => poolMatches.has(m.id)) ? 0 : 1);
+    // ao vivo sem odds da fonte (ligas pequenas) vai para o fim: primeiro o que dá para apostar
+    const noLive = (m) => live(m) && !!m.external_id && (!m.odds_at || Date.now() - new Date(m.odds_at) > 300_000);
+    const dead = (ms) => (ms.every(noLive) ? 1 : 0);
+    by.forEach((ms) => ms.sort((a, b) => poolMatches.has(b.id) - poolMatches.has(a.id) || noLive(a) - noLive(b)));
+    return [...by].sort((a, b) => pinned(a[1]) - pinned(b[1]) || dead(a[1]) - dead(b[1]) || rank(a[0]) - rank(b[0]) || b[1].length - a[1].length)
       .map(([l, ms]) => `<section class="lg-group"><button class="lg-bar" data-league="${RS.esc(l)}"><span class="comp-ico">${lico(l)}</span>
         <b>${RS.esc(lname(l))}</b><em>${ms.length}</em>${cols(ms)}</button>${ms.map(row).join("")}</section>`).join("");
   }
@@ -784,6 +799,8 @@
 
   const btnTxt = (t) => { placing = t; const b = RS.$("#place"); if (b) { b.disabled = true; b.innerHTML = `<b>${t}</b>`; } };
 
+  const betTeams = (sel) => sel.flatMap((x) => { const m = matches.find((y) => y.id === x.match_id); return m ? [m.home, m.away] : []; });
+
   async function place(multi, k = 0) {
     if (placing) return;
     if (!(await RS.user())) { location.href = "login.html"; return; }
@@ -793,6 +810,7 @@
     btnTxt("Enviando aposta…");
     const sel = [...slip.entries()].map(([match_id, s]) => ({ match_id, market: s.market, pick: s.pick }));
     const groups = k ? kComb(sel, k) : multi ? [sel] : sel.map((s) => [s]);
+    const teams = betTeams(sel);
     const ok = [];
     try {
       for (const g of groups) {
@@ -811,6 +829,7 @@
       if (k) slip.clear();
       RS.toast(ok.length > 1 ? `${ok.length} apostas feitas! Boa sorte.` : `Aposta #${ok[0]} feita! Boa sorte.`, "ok");
       document.body.classList.remove("slip-open");
+      setTimeout(() => RS.poolNudge?.(teams), 1500);
     } catch (e) {
       RS.toast((ok.length ? `${ok.length} aposta(s) feita(s). ` : "") + e.message, "error");
     }
@@ -826,6 +845,8 @@
       const id = await RS.rpc("place_freebet", { p_selections: sel, p_reward: fb.id });
       slip.clear(); fbSel = null;
       RS.toast(`Aposta grátis #${id} feita! Boa sorte.`, "ok");
+      const teams = betTeams(sel);
+      setTimeout(() => RS.poolNudge?.(teams), 1500);
       document.body.classList.remove("slip-open");
     } catch (e) { RS.toast(e.message, "error"); }
     placing = "";

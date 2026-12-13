@@ -86,7 +86,7 @@
     setTimeout(pushAsk, 8000);
     if (!sessionStorage.getItem("rs-login-logged")) {
       sessionStorage.setItem("rs-login-logged", "1");
-      sb.rpc("log_login", { p_fingerprint: await fingerprint() });
+      sb.rpc("log_login", { p_fingerprint: await fingerprint() }).then(() => {});
     }
   }
 

@@ -16,7 +16,8 @@
         <div class="filters" style="margin:0">
           <input class="input" id="pl-q" placeholder="Buscar time ou liga" style="min-width:200px">
           <select class="input" id="pl-match" style="min-width:280px;max-width:100%"><option value="">Carregando jogos…</option></select>
-          <select class="input" id="pl-entry"><option value="5">Entrada R$ 5</option><option value="10">Entrada R$ 10</option><option value="20">Entrada R$ 20</option><option value="all">R$ 5, R$ 10 e R$ 20</option></select>
+          <input class="input" id="pl-day" type="date" title="Jogos de outra data (busca na API, mesmo sem odds ainda)" style="max-width:160px">
+          <select class="input" id="pl-entry"><option value="2">Entrada R$ 2</option><option value="5">Entrada R$ 5</option><option value="10">Entrada R$ 10</option><option value="20">Entrada R$ 20</option><option value="all" selected>R$ 2, R$ 5 e R$ 10</option><option value="all4">R$ 2, R$ 5, R$ 10 e R$ 20</option></select>
           <input class="input" id="pl-guar" type="number" min="0" step="1" placeholder="Prêmio garantido R$ (opcional)" style="max-width:220px">
           <button class="btn btn-primary" id="pl-new">Criar bolão</button>
         </div></div>` : "") + `<div id="pl-jack"></div><div id="pl-list"></div>`;
@@ -25,20 +26,37 @@
     const fill = () => {
       const q = (RS.$("#pl-q")?.value || "").trim().toLowerCase();
       const rows = games.filter((g) => !q || `${g.home} ${g.away} ${g.league}`.toLowerCase().includes(q)).slice(0, 300);
-      RS.$("#pl-match").innerHTML = rows.length ? rows.map((g) => `<option value="${g.id}">${when(g.starts_at)} · ${esc(g.home)} x ${esc(g.away)} · ${esc(g.league)}</option>`).join("")
+      RS.$("#pl-match").innerHTML = rows.length ? rows.map((g) => `<option value="${g.id ?? "f" + g.fixture}">${when(g.starts_at)} · ${esc(g.home)} x ${esc(g.away)} · ${esc(g.league)}</option>`).join("")
         : `<option value="">Nenhum jogo encontrado</option>`;
     };
     if (manage) {
       const { data } = await sb.from("matches").select("id,home,away,league,starts_at").eq("status", "open")
         .gt("starts_at", new Date(Date.now() + 6 * 60e3).toISOString()).order("starts_at").limit(1000);
-      games = data || [];
+      const base = data || [];
+      games = base;
       fill();
       RS.$("#pl-q").oninput = fill;
+      RS.$("#pl-day").onchange = async () => {
+        const d = RS.$("#pl-day").value;
+        if (!d) { games = base; return fill(); }
+        RS.$("#pl-match").innerHTML = `<option value="">Buscando jogos de ${d.split("-").reverse().join("/")}…</option>`;
+        const { data: r, error } = await sb.functions.invoke("sync-odds", { body: { mode: "pool_find", date: d } });
+        if (error || r?.error) { RS.toast(r?.error || error.message, "error"); games = base; return fill(); }
+        games = r.jogos;
+        fill();
+      };
       RS.$("#pl-new").onclick = async () => {
-        const id = +RS.$("#pl-match").value, v = RS.$("#pl-entry").value, g = games.find((x) => x.id === id);
+        const sel = RS.$("#pl-match").value, v = RS.$("#pl-entry").value, g = games.find((x) => String(x.id ?? "f" + x.fixture) === sel);
         if (!g) return RS.toast("Escolha o jogo", "error");
-        const vals = v === "all" ? [5, 10, 20] : [+v], gu = +RS.$("#pl-guar").value || 0;
+        const vals = v === "all" ? [2, 5, 10] : v === "all4" ? [2, 5, 10, 20] : [+v], gu = +RS.$("#pl-guar").value || 0;
         if (!confirm(`Criar bolão ${vals.map((x) => M(x)).join(" e ")} para ${g.home} x ${g.away}${gu > 0 ? ` com ${M(gu)} garantidos em cada` : ""}?`)) return;
+        let id = g.id;
+        if (!id) {
+          const { data: r, error } = await sb.functions.invoke("sync-odds", { body: { mode: "pool_add", fixture: g.fixture } });
+          if (error || r?.error) return RS.toast(r?.error || error.message, "error");
+          if (r.status !== "open") return RS.toast("Esse jogo já começou ou não está aberto", "error");
+          id = r.id;
+        }
         for (const e of vals) {
           const pid = await act("admin_pool_create", { p_match: id, p_entry: e }, `Bolão de ${M(e)} criado`);
           if (pid && gu > 0) await act("admin_pool_guarantee", { p_pool: pid, p_amount: gu });
