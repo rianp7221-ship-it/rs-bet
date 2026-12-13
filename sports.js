@@ -327,7 +327,7 @@
   }
   async function load() {
     // lista sem os mercados extras (pesados): eles vêm só do jogo aberto e dos jogos no bilhete
-    const { data, error } = await sb.from("matches").select(LIST_COLS).in("status", ["open", "live"]).neq("sport", "Basquete").order("starts_at");
+    const { data, error } = await sb.from("matches").select(LIST_COLS).in("status", ["open", "live"]).neq("sport", "Basquete").eq("no365", false).order("starts_at");
     if (error) { list.innerHTML = `<p class="empty">Erro ao carregar jogos.</p>`; return; }
     const old = new Map(matches.map((m) => [m.id, m]));
     matches = data.map(live365).map((r) => (old.get(r.id)?.markets ? { ...r, markets: old.get(r.id).markets } : r));
@@ -960,7 +960,7 @@
   const sportsOpen = () => !document.getElementById("sports")?.classList.contains("hidden");
   const needFeed = () => sportsOpen() || slip.size > 0;
   async function pollLive() {
-    const { data, error } = await sb.from("matches").select(LIST_COLS).eq("status", "live").neq("sport", "Basquete");
+    const { data, error } = await sb.from("matches").select(LIST_COLS).eq("status", "live").neq("sport", "Basquete").eq("no365", false);
     if (error || !data) return;
     const ids = new Set(data.map((r) => r.id)), hits = [];
     for (const row of data.map(live365)) {
