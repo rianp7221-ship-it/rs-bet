@@ -93,6 +93,8 @@ async function waitStats(sb: any, m: Started): Promise<boolean> {
   return need;
 }
 const RESCHEDULED_MS = 15 * 60_000, NOT_PLAYED_MS = 6 * 3600_000;
+// liga sem 365Scores para conferir: a API-Football às vezes deixa "NS"/"PST" por horas e só depois publica o placar (ex.: La Fama x Caiquetio)
+const NOT_PLAYED_NO365_MS = 24 * 3600_000;
 // jogo adiado ou cancelado na fonte: seleções viram odd 1 (devolvidas) e o resto do bilhete segue
 // deno-lint-ignore no-explicit-any
 async function voidMatch(sb: any, id: number): Promise<string | null> {
@@ -203,7 +205,7 @@ async function sourceVoid(sb: any, feed: { corners?: (id: string) => Promise<Fee
     if (error) return { error: error.message };
     return settleFinished(sb, feed, { ...m, ext365_id: r.id }, fixture, r.home > r.away ? "home" : r.home < r.away ? "away" : "draw");
   }
-  if (!r?.void && Date.now() - Date.parse(m.starts_at) <= NOT_PLAYED_MS) return { waiting: true };
+  if (!r?.void && Date.now() - Date.parse(m.starts_at) <= (r ? NOT_PLAYED_MS : NOT_PLAYED_NO365_MS)) return { waiting: true };
   const e = await voidMatch(sb, m.id);
   return { error: e ?? undefined };
 }
