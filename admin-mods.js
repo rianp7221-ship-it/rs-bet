@@ -21,6 +21,7 @@
         <input class="input" id="u-min" type="number" placeholder="Saldo mín." style="width:110px">
         <input class="input" id="u-max" type="number" placeholder="Saldo máx." style="width:110px">
         <input class="input" id="u-country" placeholder="País (BR)" maxlength="2" style="width:90px">
+        <label class="small" style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="u-ip"> Só contas com IP igual a outra</label>
       </div>
       <div id="u-pending"></div><div id="u-list"></div>`;
     const PAGE = 200;
@@ -30,15 +31,16 @@
       if (!more) shown = [];
       const r = await RS.rpc("admin_search_users", { p_q: val("#u-q") || null, p_status: val("#u-st") || null, p_risk: val("#u-risk") || null,
         p_min_balance: val("#u-min") ? Number(val("#u-min")) : null, p_max_balance: val("#u-max") ? Number(val("#u-max")) : null,
-        p_country: val("#u-country") || null, p_order: val("#u-ord") || null, p_limit: PAGE, p_offset: shown.length }).catch((e) => { RS.toast(e.message, "error"); return { rows: [], total: 0 }; });
+        p_country: val("#u-country") || null, p_order: val("#u-ord") || null, p_same_ip: RS.$("#u-ip").checked, p_limit: PAGE, p_offset: shown.length }).catch((e) => { RS.toast(e.message, "error"); return { rows: [], total: 0 }; });
       if (my !== seq) return;
       shown = shown.concat(r.rows);
       RS.$("#u-list").innerHTML = `<p class="muted small" style="margin-bottom:6px">${shown.length < r.total ? `${shown.length} de ` : ""}${r.total} usuário(s)</p>` + table(
         ["Usuário", "Saldo", "Depósitos", "Bilhetes", "Risco", "País", "Último acesso", ""], shown.map((u) => [
           `<a href="#" data-open-user="${u.id}" style="color:var(--primary)"><b>${esc(u.username || "")}</b></a><br><small>${esc(u.email)}</small>
-           ${u.staff_role ? `<span class="badge b-won">${u.staff_role}</span>` : ""}${u.blocked ? ' <span class="badge b-lost">bloqueado</span>' : ""}${u.excluded ? ' <span class="badge b-pending">em pausa</span>' : ""}`,
+           ${u.staff_role ? `<span class="badge b-won">${u.staff_role}</span>` : ""}${u.blocked ? ' <span class="badge b-lost">bloqueado</span>' : ""}${u.excluded ? ' <span class="badge b-pending">em pausa</span>' : ""}${u.referral_banned ? ' <span class="badge b-lost">fora da indicação</span>' : ""}`,
           M(u.balance), M(u.deposits), u.bets_count, `<span class="badge ${u.risk_level === "alto" ? "sev-critica" : u.risk_level === "medio" ? "sev-alta" : ""}">${RISK[u.risk_level]}</span>`,
-          esc(u.country), u.last_login_at ? `${RS.date(u.last_login_at)}<br><small>${esc(u.last_ip || "")}</small>` : "-",
+          esc(u.country), (u.last_login_at ? RS.date(u.last_login_at) : "-") + (u.last_ip ? `<br><a href="#" data-ip="${esc(u.last_ip)}" class="small" style="color:var(--primary)">${esc(u.last_ip)}</a>` : "")
+            + (u.same_ip ? `<br><span class="badge sev-alta">IP igual a ${u.same_ip} conta(s)</span>` : ""),
           `<button class="btn sm" data-open-user="${u.id}">Abrir</button>`]), "Nenhum usuário encontrado.")
         + (shown.length < r.total ? `<button class="btn btn-outline w-full" id="u-more" style="margin-top:10px">Carregar mais (${r.total - shown.length})</button>` : "");
       RS.$("#u-more")?.addEventListener("click", (e) => { e.target.disabled = true; load(true); });
@@ -52,7 +54,12 @@
     }
     let t;
     ["#u-q", "#u-min", "#u-max", "#u-country"].forEach((id) => (RS.$(id).oninput = () => { clearTimeout(t); t = setTimeout(() => load(), 350); }));
-    ["#u-st", "#u-risk", "#u-ord"].forEach((id) => (RS.$(id).onchange = () => load()));
+    ["#u-st", "#u-risk", "#u-ord", "#u-ip"].forEach((id) => (RS.$(id).onchange = () => load()));
+    RS.$("#u-list").addEventListener("click", (e) => {
+      const ip = e.target.closest("[data-ip]")?.dataset.ip;
+      if (!ip) return;
+      e.preventDefault(); RS.$("#u-q").value = ip; RS.$("#u-ip").checked = false; load();
+    });
     RS.$("#u-pending").onclick = async (e) => {
       const b = e.target.closest("[data-pa]");
       if (b && await act("admin_decide_action", { p_id: +b.dataset.pa, p_approve: !!b.dataset.ok, p_reason: null }, b.dataset.ok ? "Ajuste aprovado" : "Pedido recusado")) load();
@@ -78,10 +85,11 @@
           <span class="badge ${p.risk_level === "alto" ? "sev-critica" : p.risk_level === "medio" ? "sev-alta" : ""}">risco ${RISK[p.risk_level]}</span>
           ${l.self_excluded_until && new Date(l.self_excluded_until) > new Date() ? `<span class="badge b-pending">em pausa até ${RS.date(l.self_excluded_until)}</span>` : ""}
           ${d.alerts ? `<span class="badge sev-critica">${d.alerts} alerta(s) aberto(s)</span>` : ""}
+          ${p.referral_banned ? '<span class="badge b-lost">fora do Indique e ganhe</span>' : ""}
           · País ${esc(p.country)} · Cadastro ${RS.date(p.created_at)} · Último acesso ${p.last_login_at ? RS.date(p.last_login_at) + " (" + esc(p.last_ip || "") + ")" : "-"}</p>
         <div class="filters" id="pf-acts" style="margin:12px 0 0">
           ${can("users.balance") ? `<button class="btn sm" data-a="adj">Ajustar saldo</button>` : ""}
-          ${can("users.block") ? `<button class="btn sm ${p.blocked ? "" : "danger"}" data-a="blk">${p.blocked ? "Desbloquear" : "Bloquear"}</button><button class="btn sm" data-a="risk">Nível de risco</button>${p.username === "Conta excluída" ? "" : `<button class="btn sm danger" data-a="del">Excluir conta</button>`}` : ""}
+          ${can("users.block") ? `<button class="btn sm ${p.blocked ? "" : "danger"}" data-a="blk">${p.blocked ? "Desbloquear" : "Bloquear"}</button><button class="btn sm" data-a="risk">Nível de risco</button><button class="btn sm" data-a="ref">${p.referral_banned ? "Voltar ao Indique e ganhe" : "Tirar do Indique e ganhe"}</button>${p.username === "Conta excluída" ? "" : `<button class="btn sm danger" data-a="del">Excluir conta</button>`}` : ""}
           ${can("users.message") ? `<button class="btn sm" data-a="msg">Enviar mensagem</button>` : ""}
           ${can("users.limits") ? `<button class="btn sm" data-a="lim">Limites de jogo</button>` : ""}
           <button class="btn sm" data-a="note">Adicionar nota</button></div></div>
@@ -133,6 +141,10 @@
       if (a === "blk") {
         const v = p.blocked ? { reason: null } : await ask("Bloquear conta", [{ name: "reason", label: "Motivo do bloqueio", type: "textarea", required: true }]);
         if (v) ok = await act("admin_set_blocked", { p_user: id, p_blocked: !p.blocked, p_reason: v.reason }, "Atualizado");
+      }
+      if (a === "ref") {
+        const v = p.referral_banned ? { reason: null } : await ask("Tirar do Indique e ganhe", [{ name: "reason", label: "Motivo (fica na auditoria). Ele não ganha mais bônus de indicação nem entra no ranking.", type: "textarea", required: true }]);
+        if (v) ok = await act("admin_set_referral_ban", { p_user: id, p_ban: !p.referral_banned, p_reason: v.reason }, "Atualizado");
       }
       if (a === "del") {
         const v = await ask("Excluir conta", [{ name: "reason", label: "Motivo (fica na auditoria). O login, nome, e-mail e CPF são apagados; bilhetes e transações continuam no financeiro.", type: "textarea", required: true }]);

@@ -7,6 +7,7 @@ import { adminClient, cors, json } from "../_shared/auth.ts";
 import { afName, getProvider, type Markets } from "../_shared/providers.ts";
 import { BK_EXT, bkDone, bkLeague, bkLeagueLogo, bkLines, bkList, bkScore, bkTeamLogo, bkVoid, type List365 } from "../_shared/basket.ts";
 import { adjustMarkets, adjustOdds, capMarkets, capOdds, overCap, shiftOdds, type Adjust } from "../_shared/adjust.ts";
+import { espnStats } from "../_shared/espn.ts";
 import { coverage365, listed365, type MatchRef, result365, stats365, teamForm365, teams365, type TeamForm } from "../_shared/stats365.ts";
 
 type Odds = { home: number | null; draw?: number | null; away: number | null };
@@ -23,8 +24,9 @@ function applyMargin(o: Odds, marginPct: number): Odds {
 // grava escanteios, cartões e chutes finais antes de liquidar (c1x2/coNN/kNN/s1x2/sNNN/t1x2/tNNN); sem o dado as seleções são anuladas.
 // Vale o 365Scores; o que faltar lá vem da API-Football. Devolve false se faltou algum grupo de estatística.
 type FeedStats = { home: number; away: number; cards: { home: number; away: number }; shots: { home: number; away: number }; sot: { home: number; away: number } };
+type R365 = Awaited<ReturnType<typeof stats365>> | null;
 // deno-lint-ignore no-explicit-any
-async function saveStats(sb: any, feed: { corners?: (id: string) => Promise<FeedStats | null> }, m: Started, fixture: string): Promise<boolean> {
+async function saveStats(sb: any, feed: { corners?: (id: string) => Promise<FeedStats | null> }, m: Started, fixture: string): Promise<{ ok: boolean; r: R365 }> {
   // 365Scores (Opta) primeiro: é o que os clientes conferem; a API-Football às vezes conta menos (Remo x Chapecoense: 17 x 18 chutes)
   const r = await stats365(m).catch(() => null);
   let { corners, cards, shots, sot } = r?.stats ?? { corners: null, cards: null, shots: null, sot: null };
@@ -40,7 +42,7 @@ async function saveStats(sb: any, feed: { corners?: (id: string) => Promise<Feed
   // faltas/laterais só no 365Scores: falta o dado e há aposta nelas => espera também
   const ft = !!(r?.stats.fouls && r?.stats.throwins) || !(await sb.from("bet_selections").select("id").eq("match_id", m.id).eq("status", "pending")
     .or("market.like.fo%,market.like.th%").limit(1)).data?.length;
-  return !!(corners && cards && shots && sot) && ft;
+  return { ok: !!(corners && cards && shots && sot) && ft, r };
 }
 // ao vivo: escanteios/cartões/chutes parciais só para o acompanhamento das pernas do Criar Aposta (indicativo; a liquidação usa os finais).
 // Só jogos com Criar Aposta pendente que tenha perna de estatística. 365Scores (grátis) ~1x por minuto;
@@ -93,6 +95,8 @@ async function waitStats(sb: any, m: Started): Promise<boolean> {
   return need;
 }
 const RESCHEDULED_MS = 15 * 60_000, NOT_PLAYED_MS = 6 * 3600_000;
+// liga sem 365Scores para conferir: a API-Football às vezes deixa "NS"/"PST" por horas e só depois publica o placar (ex.: La Fama x Caiquetio)
+const NOT_PLAYED_NO365_MS = 24 * 3600_000;
 // jogo adiado ou cancelado na fonte: seleções viram odd 1 (devolvidas) e o resto do bilhete segue
 // deno-lint-ignore no-explicit-any
 async function voidMatch(sb: any, id: number): Promise<string | null> {
@@ -150,11 +154,13 @@ async function refreshCoverage(sb: Admin, cand: Map<string, MatchRef[]>): Promis
 // com aposta que depende deles, só liquida quando a mesma leitura se repete após STATS_STABLE_MS
 const STATS_STABLE_MS = 10 * 60_000, STATS_STABLE_RETRY_MS = 60_000;
 // 365Scores e API-Football com o mesmo número no fim do jogo: paga sem esperar a 365 estabilizar.
-// Compara só o que tem aposta pendente; faltas/laterais só a 365 tem, então essas esperam.
-const STAT_FAM: [RegExp, "corners" | "cards" | "shots" | "sot" | null][] = [[/^(c1x2|co\d+|ch\d+|ca\d+)$/, "corners"],
-  [/^(k\d+|kh\d+|ka\d+)$/, "cards"], [/^(s(\d+|1x2)|sh\d+|sa\d+)$/, "shots"], [/^t(\d+|1x2)$/, "sot"], [/^(fo|th)\d+$/, null]];
+// Compara só o que tem aposta pendente. Faltas: 365 x ESPN. Laterais só a 365 tem, então esperam (hold: paga o resto antes).
+const STAT_FAM: [RegExp, "corners" | "cards" | "shots" | "sot" | "fouls" | null][] = [[/^(c1x2|co\d+|ch\d+|ca\d+)$/, "corners"],
+  [/^(k\d+|kh\d+|ka\d+)$/, "cards"], [/^(s(\d+|1x2)|sh\d+|sa\d+)$/, "shots"], [/^t(\d+|1x2)$/, "sot"], [/^fo\d+$/, "fouls"], [/^th\d+$/, null]];
+type Agree = { hold: string | null } | false;
+// r = a mesma leitura da 365 que saveStats gravou (o que settle_match usa)
 // deno-lint-ignore no-explicit-any
-async function statsAgree(sb: any, feed: { corners?: (id: string) => Promise<FeedStats | null> }, m: Started, fixture: string): Promise<boolean> {
+async function statsAgree(sb: any, feed: { corners?: (id: string) => Promise<FeedStats | null> }, m: Started, fixture: string, r: R365): Promise<Agree> {
   if (!feed.corners) return false;
   const { data } = await sb.from("bet_selections").select("market, pick").eq("match_id", m.id).eq("status", "pending");
   const fams = new Set<string | null>();
@@ -163,11 +169,18 @@ async function statsAgree(sb: any, feed: { corners?: (id: string) => Promise<Fee
       const f = STAT_FAM.find(([re]) => re.test(mk)); if (f) fams.add(f[1]);
     }
   }
-  if (!fams.size || fams.has(null)) return false;
-  const [r, c] = await Promise.all([stats365(m).catch(() => null), feed.corners(fixture).catch(() => null)]);
-  if (!r || !c) return false;
-  const af = { corners: { home: c.home, away: c.away }, cards: c.cards, shots: c.shots, sot: c.sot };
-  return [...fams].every((f) => { const a = r.stats[f as "corners"], b = af[f as "corners"]; return !!a && a.home === b.home && a.away === b.away; });
+  const th = fams.delete(null), fo = fams.delete("fouls");
+  if (!r) return false;
+  const [c, e] = await Promise.all([fams.size ? feed.corners(fixture).catch(() => null) : null, fo ? espnStats(m).catch(() => null) : null]);
+  const same = (a?: { home: number; away: number } | null, b?: { home: number; away: number } | null) => !!a && !!b && a.home === b.home && a.away === b.away;
+  const af = c && { corners: { home: c.home, away: c.away }, cards: c.cards, shots: c.shots, sot: c.sot };
+  // família que não bate espera sozinha (hold); as que batem pagam já
+  const bad = [...fams].filter((f) => !same(r.stats[f as "corners"], af?.[f as "corners"]));
+  const foOk = fo && same(r.stats.fouls, e?.fouls);
+  if (bad.length === fams.size && !foOk) return false;
+  const src = (f: string | null) => STAT_FAM.find(([, x]) => x === f)![0].source.slice(1, -1);
+  const hold = [...bad, ...(th ? [null] : []), ...(fo && !foOk ? ["fouls"] : [])].map(src);
+  return { hold: hold.length ? `^(${hold.join("|")})$` : null };
 }
 // deno-lint-ignore no-explicit-any
 async function statsStable(sb: any, m: Started): Promise<boolean> {
@@ -186,8 +199,13 @@ async function settleFinished(sb: any, feed: { corners?: (id: string) => Promise
   // enquanto espera as estatísticas, os mercados de placar já pagam
   const wait = async () => { await sb.rpc("settle_match_score", { p_match: m.id, p_result: result }); return { waiting: true }; };
   if (m.suspend_reason === STATS_WAIT && Date.parse(m.suspended_until ?? "") > Date.now()) return wait();
-  if (!(await saveStats(sb, feed, m, fixture))) { if (await waitStats(sb, m)) return wait(); }
-  else if ((await needsStats(sb, m)) && !(await statsAgree(sb, feed, m, fixture)) && !(await statsStable(sb, m))) return wait();
+  const saved = await saveStats(sb, feed, m, fixture);
+  if (!saved.ok) { if (await waitStats(sb, m)) return wait(); }
+  else if (await needsStats(sb, m)) {
+    const agree = await statsAgree(sb, feed, m, fixture, saved.r);
+    if (agree && agree.hold) await sb.rpc("settle_match_stats", { p_match: m.id, p_result: result, p_hold: agree.hold });
+    if ((!agree || agree.hold) && !(await statsStable(sb, m))) return wait();
+  }
   const { error } = await sb.rpc("settle_match", { p_match: m.id, p_result: result });
   return { error: error?.message };
 }
@@ -195,7 +213,7 @@ async function settleFinished(sb: any, feed: { corners?: (id: string) => Promise
 // antes de anular confere no 365Scores. Encerrado lá = liquida com o placar de lá; adiado lá ou NOT_PLAYED_MS sem acontecer = anula;
 // senão segue suspenso e é conferido de novo na próxima rodada
 // deno-lint-ignore no-explicit-any
-async function sourceVoid(sb: any, feed: { corners?: (id: string) => Promise<FeedStats | null> }, m: Started, fixture: string): Promise<{ error?: string; waiting?: boolean }> {
+async function sourceVoid(sb: any, feed: { corners?: (id: string) => Promise<FeedStats | null> }, m: Started, fixture: string, from = Date.parse(m.starts_at)): Promise<{ error?: string; waiting?: boolean }> {
   const r = await result365(m).catch(() => null);
   if (r?.done) {
     const { error } = await sb.from("matches").update({ ext365_id: r.id, score_home: r.home, score_away: r.away,
@@ -203,7 +221,7 @@ async function sourceVoid(sb: any, feed: { corners?: (id: string) => Promise<Fee
     if (error) return { error: error.message };
     return settleFinished(sb, feed, { ...m, ext365_id: r.id }, fixture, r.home > r.away ? "home" : r.home < r.away ? "away" : "draw");
   }
-  if (!r?.void && Date.now() - Date.parse(m.starts_at) <= NOT_PLAYED_MS) return { waiting: true };
+  if (!r?.void && Date.now() - from <= (r ? NOT_PLAYED_MS : NOT_PLAYED_NO365_MS)) return { waiting: true };
   const e = await voidMatch(sb, m.id);
   return { error: e ?? undefined };
 }
@@ -418,7 +436,7 @@ async function run(req: Request, sb: Admin, body: { mode?: string; leagues?: unk
           }
           // horário revisado na fonte (mesmo que já passou) conta como o novo horário do jogo
           if (Date.now() - Math.max(was, next || 0) > NOT_PLAYED_MS) {
-            const r = await sourceVoid(sb, feed, m, u.id);
+            const r = await sourceVoid(sb, feed, m, u.id, Math.max(was, next || 0));
             if (r.error) errors.push(`${m.home} x ${m.away}: ${r.error}`); else if (!r.waiting) settled++;
             return;
           }

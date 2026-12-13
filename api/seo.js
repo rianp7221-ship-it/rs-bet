@@ -26,7 +26,7 @@ async function q(path) {
   return r.json();
 }
 // jogos abertos/ao vivo que ainda fazem sentido (ignora "abertos" que começaram há mais de 4h)
-const upcoming = (cols = COLS) => q(`matches?select=${cols}&status=in.(open,live)&sport=neq.Basquete&starts_at=gte.${new Date(Date.now() - 4 * 3600e3).toISOString()}&order=starts_at&limit=2000`);
+const upcoming = (cols = COLS) => q(`matches?select=${cols}&status=in.(open,live)&sport=neq.Basquete&no365=is.false&starts_at=gte.${new Date(Date.now() - 4 * 3600e3).toISOString()}&order=starts_at&limit=2000`);
 const rpc = async (fn) => {
   const r = await fetch(`${SB}/rpc/${fn}`, { method: "POST", headers: { apikey: KEY, Authorization: `Bearer ${KEY}`, "Content-Type": "application/json" }, body: "{}" });
   return r.ok ? r.json() : null;
