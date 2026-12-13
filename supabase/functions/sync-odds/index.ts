@@ -4,7 +4,7 @@
 // ou { mode: "basket" } / { mode: "basket_live" } (basquete pela 365Scores com odds da Bet365, ver runBasket e runBasketLive).
 // No full com muitas ligas, a função chama a si mesma com { mode: "full", leagues: [...] } em grupos (limite de CPU por execução).
 import { adminClient, cors, json } from "../_shared/auth.ts";
-import { getProvider, type Markets } from "../_shared/providers.ts";
+import { afName, getProvider, type Markets } from "../_shared/providers.ts";
 import { BK_EXT, bkDone, bkLeague, bkLeagueLogo, bkLines, bkList, bkScore, bkTeamLogo, bkVoid, type List365 } from "../_shared/basket.ts";
 import { adjustMarkets, adjustOdds, capMarkets, capOdds, overCap, shiftOdds, type Adjust } from "../_shared/adjust.ts";
 import { coverage365, listed365, type MatchRef, result365, stats365, teamForm365, teams365, type TeamForm } from "../_shared/stats365.ts";
@@ -281,6 +281,7 @@ Deno.serve(async (req) => {
   if (body?.mode === "model") return runModel(sb);
   if (body?.mode === "basket") return runBasket(sb);
   if (body?.mode === "basket_live") return runBasketLive(sb);
+  if (body?.mode === "pool_find" || body?.mode === "pool_add") return poolGame(sb, body as { mode: string; date?: string; fixture?: number });
   if (body?.mode !== "live" && body?.mode !== "rotate" && !Array.isArray(body?.leagues) && req.headers.get("x-cron-secret")) {
     EdgeRuntime.waitUntil(run(req, sb, body).catch((e) => console.error("sync-odds full", e)));
     return json({ modo: "full", segundo_plano: true }, 202);
@@ -300,6 +301,41 @@ Deno.serve(async (req) => {
   }
   return run(req, sb, body);
 });
+
+// Admin → Bolão: jogos de qualquer data (a busca normal só traz 7 dias e só jogos com odds); o jogo entra sem odds e a sincronização completa as odds depois
+// deno-lint-ignore no-explicit-any
+async function poolGame(sb: any, body: { mode: string; date?: string; fixture?: number }): Promise<Response> {
+  const key = Deno.env.get("API_FOOTBALL_KEY") || Deno.env.get("ODDS_API_KEY");
+  if (!key) return json({ error: "API-Football não configurada" });
+  // deno-lint-ignore no-explicit-any
+  const af = async (path: string): Promise<any[]> => {
+    const r = await fetch(`https://v3.football.api-sports.io${path}`, { headers: { "x-apisports-key": key } });
+    if (!r.ok) throw new Error(`API-Football ${r.status}`);
+    return (await r.json()).response ?? [];
+  };
+  try {
+    if (body.mode === "pool_find") {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(body.date ?? "")) return json({ error: "Data inválida" });
+      const soon = Date.now() + 10 * 60e3;
+      const fx = (await af(`/fixtures?date=${body.date}&timezone=America/Sao_Paulo`))
+        .filter((f) => ["NS", "TBD"].includes(f.fixture.status.short) && new Date(f.fixture.date).getTime() > soon);
+      return json({ jogos: fx.map((f) => ({ fixture: f.fixture.id, starts_at: f.fixture.date, home: f.teams.home.name, away: f.teams.away.name, league: afName(f.league) }))
+        .sort((a, b) => a.starts_at.localeCompare(b.starts_at)) });
+    }
+    const [f] = await af(`/fixtures?id=${Number(body.fixture)}`);
+    if (!f) return json({ error: "Jogo não encontrado na API" });
+    const ext = `af${f.league.id}:${f.fixture.id}`;
+    const { data: cur } = await sb.from("matches").select("id, status").eq("external_id", ext).maybeSingle();
+    if (cur) return json({ id: cur.id, status: cur.status });
+    const { data, error } = await sb.from("matches").insert({
+      external_id: ext, sport: "Futebol", league: afName(f.league), home: f.teams.home.name, away: f.teams.away.name, starts_at: f.fixture.date, status: "open",
+      home_logo: await mirrorLogo(sb, f.teams.home.logo), away_logo: await mirrorLogo(sb, f.teams.away.logo), league_logo: await mirrorLogo(sb, f.league.logo),
+    }).select("id").single();
+    return error ? json({ error: error.message }) : json({ id: data.id, status: "open" });
+  } catch (e) {
+    return json({ error: (e as Error).message });
+  }
+}
 
 type Admin = Exclude<Awaited<ReturnType<typeof adminClient>>, Response>;
 async function run(req: Request, sb: Admin, body: { mode?: string; leagues?: unknown[] } | null): Promise<Response> {
