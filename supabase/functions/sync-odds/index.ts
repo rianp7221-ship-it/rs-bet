@@ -259,7 +259,7 @@ const NEAR_MS = 6 * 3600_000;
 const ROTATE = 6;
 // o /odds/live da API-Football às vezes vem parcial (uma leitura sem parte dos jogos, ~60 s): segura as últimas odds por até este prazo
 const ODDS_GAP_MS = 120_000;
-const LIVE_PAR = 16, LIVE_BUSY_MS = 25_000;
+const LIVE_PAR = 16, LIVE_BUSY_MS = 90_000;
 const SOURCE_LOCKS = ["Mercado suspenso nas casas", "Mercado travado na fonte", "Odds desatualizadas na fonte"];
 const scoreChanged = (m: Started, home?: number | null, away?: number | null) =>
   home != null && away != null && m.score_home != null && m.score_away != null && (home !== m.score_home || away !== m.score_away);
@@ -288,11 +288,14 @@ Deno.serve(async (req) => {
   // ao vivo do cron também em segundo plano (pg_net espera o lote inteiro: segurava o próximo ao vivo por ~80 s e as odds venciam);
   // uma rodada por vez: a seguinte pula enquanto a anterior não termina (até LIVE_BUSY_MS)
   if (body?.mode === "live" && req.headers.get("x-cron-secret")) {
-    const { data: busy } = await sb.from("settings").select("value").eq("key", "live_busy").maybeSingle();
-    if (Date.now() - (Number(busy?.value) || 0) < LIVE_BUSY_MS) return json({ modo: "live", pulado: "rodada anterior em andamento" });
-    const mark = (v: number) => sb.from("settings").upsert({ key: "live_busy", value: v, label: "Ao vivo em andamento (sync-odds) — não editar", updated_at: new Date().toISOString() });
-    await mark(Date.now());
-    EdgeRuntime.waitUntil(run(req, sb, body).catch((e) => console.error("sync-odds live", e)).finally(() => mark(0)));
+    // trava atômica: só uma chamada consegue trocar o valor livre (0 ou vencido) pelo próprio carimbo
+    const t = Date.now();
+    await sb.from("settings").upsert({ key: "live_busy", value: 0, label: "Ao vivo em andamento (sync-odds) — não editar" }, { onConflict: "key", ignoreDuplicates: true });
+    const { data: got } = await sb.from("settings").update({ value: t, updated_at: new Date().toISOString() })
+      .eq("key", "live_busy").lt("value", t - LIVE_BUSY_MS).select("key");
+    if (!got?.length) return json({ modo: "live", pulado: "rodada anterior em andamento" });
+    const free = () => sb.from("settings").update({ value: 0 }).eq("key", "live_busy").eq("value", t);
+    EdgeRuntime.waitUntil(run(req, sb, body).catch((e) => console.error("sync-odds live", e)).finally(free));
     return json({ modo: "live", segundo_plano: true }, 202);
   }
   return run(req, sb, body);
