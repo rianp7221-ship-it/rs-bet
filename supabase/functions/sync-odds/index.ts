@@ -100,7 +100,7 @@ async function voidMatch(sb: any, id: number): Promise<string | null> {
   return error?.message ?? null;
 }
 
-// jogo criado à mão (sem external_id, ex.: só para o bolão): resultado pelo 365Scores, 1 vez por minuto
+// jogo criado à mão (sem external_id, ex.: só para o bolão): resultado pelo 365Scores, 1 vez por minuto (cron rotate, que nunca é pulado pela trava do ao vivo)
 // deno-lint-ignore no-explicit-any
 async function manual365(sb: any, errors: string[]): Promise<number> {
   const { data } = await sb.from("matches").select("id, home, away, starts_at, status, ext365_id")
@@ -349,7 +349,7 @@ async function run(req: Request, sb: Admin, body: { mode?: string; leagues?: unk
   const rem = cfg?.find((c) => c.key === "feed_remaining");
   const lim = Number(cfg?.find((c) => c.key === "feed_limit")?.value) || 7500;
 
-  if (mode === "live" && Math.floor(Date.now() / 10_000) % 6 === 0) settled += await manual365(sb, errors).catch((e) => { errors.push(`manual: ${e.message}`); return 0; });
+  if (rotate) settled += await manual365(sb, errors).catch((e) => { errors.push(`manual: ${e.message}`); return 0; });
   // ao vivo com feed próprio: 1 rodada para todos os jogos (placar, odds, suspensão e resultado)
   if (mode === "live" && feed.live) {
     const ids = [...startedBySport.values()].flat();
