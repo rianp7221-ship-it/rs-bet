@@ -15,22 +15,21 @@ begin
     if r.id is not null and (t.pix_key in (r.cpf, lower(r.email))
         or exists (select 1 from public.transactions o where o.user_id = r.id and o.type = 'withdraw' and o.pix_key = t.pix_key)) then
       f := f || format('Saque para a chave PIX do padrinho (%s)', coalesce(nullif(r.full_name, ''), r.email));
-    else
-      select string_agg(distinct coalesce(nullif(o.full_name, ''), o.email), ', ') into v from public.profiles o
-        where o.id <> p.id and (t.pix_key in (o.cpf, lower(o.email))
-          or exists (select 1 from public.transactions x where x.user_id = o.id and x.type = 'withdraw' and x.pix_key = t.pix_key));
-      if v is not null then f := f || ('Chave PIX de outra conta: ' || v); end if;
     end if;
+    select string_agg(distinct coalesce(nullif(o.full_name, ''), o.email), ', ') into v from public.profiles o
+      where o.id <> p.id and o.id is distinct from r.id and (t.pix_key in (o.cpf, lower(o.email))
+        or exists (select 1 from public.transactions x where x.user_id = o.id and x.type = 'withdraw' and x.pix_key = t.pix_key));
+    if v is not null then f := f || ('Chave PIX de outra conta: ' || v); end if;
     if coalesce(t.pix_key_type, '') <> 'cpf' then
       f := f || format('Chave %s, não é o CPF: confira no banco se o nome é %s', t.pix_key_type, coalesce(nullif(p.full_name, ''), p.email));
     end if;
   end if;
-  if r.id is not null and public._email_base(r.email) <> '' and length(public._email_base(p.email)) >= 5
+  if r.id is not null and length(public._email_base(r.email)) >= 5 and length(public._email_base(p.email)) >= 5
      and (strpos(public._email_base(r.email), public._email_base(p.email)) > 0 or strpos(public._email_base(p.email), public._email_base(r.email)) > 0) then
     f := f || format('E-mail parecido com o do padrinho (%s)', r.email);
   end if;
   select string_agg(distinct o.email, ', ') into v from public.profiles o
-    where o.referred_by = p.id and length(public._email_base(o.email)) >= 5
+    where o.referred_by = p.id and length(public._email_base(p.email)) >= 5 and length(public._email_base(o.email)) >= 5
       and (strpos(public._email_base(o.email), public._email_base(p.email)) > 0 or strpos(public._email_base(p.email), public._email_base(o.email)) > 0);
   if v is not null then f := f || ('Indicou e-mail parecido com o dele: ' || v); end if;
   select string_agg(distinct coalesce(nullif(o.full_name, ''), o.email)
@@ -55,7 +54,7 @@ create or replace function public.admin_withdraw_flags(p_ids bigint[]) returns j
 language plpgsql stable security definer set search_path = public as $$
 begin
   perform public._require_perm('finance.view');
-  return coalesce((select jsonb_object_agg(id, public._withdraw_flags(id)) from unnest(p_ids[1:200]) id), '{}');
+  return coalesce((select jsonb_object_agg(id, public._withdraw_flags(id)) from unnest(p_ids) id), '{}');
 end $$;
 revoke execute on function public.admin_withdraw_flags(bigint[]) from public, anon;
 grant execute on function public.admin_withdraw_flags(bigint[]) to authenticated, service_role;
