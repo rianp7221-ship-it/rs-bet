@@ -1,13 +1,23 @@
--- Cash out: perna "mais de" (gols, escanteios, cartões, chutes...) que já bateu conta como ganha.
+-- Cash out: perna "mais de" (gols, escanteios, cartões, chutes...) ou do 1º tempo que já bateu conta como ganha, também no Criar Aposta.
 -- A fonte tira do ao vivo a linha já decidida, e sem odd o cash out do bilhete inteiro ficava fechado.
 create or replace function public._leg_already_won(m public.matches, p_market text, p_pick text)
-returns boolean language sql stable set search_path = public as $$
-  select p_pick in ('over', 'yes')
-     and p_market ~ '^((ou|gh|ga|hto|co|ch|ca|k|kh|ka|s|sh|sa|t|fo|th)[0-9]+|btts|btts1)$'
-     and coalesce(public._provisional_outcome(m, p_market, p_pick) = 'won', false)
+returns boolean language plpgsql stable set search_path = public as $$
+begin
+  -- Criar Aposta: ganha quando todas as pernas já estão ganhas
+  if p_market = 'bb' then
+    return not exists (select 1 from unnest(string_to_array(p_pick, '|')) l
+                       where not public._leg_already_won(m, split_part(l, ':', 1), split_part(l, ':', 2)));
+  end if;
+  if coalesce(public._provisional_outcome(m, p_market, p_pick) = 'won', false) is false then return false; end if;
+  -- mercados do 1º tempo: decididos depois do intervalo
+  if p_market in ('ht1x2', 'btts1') or p_market ~ '^hto[0-9]' then
+    return m.period in ('HT', '2H', 'ET', 'BT', 'P') and m.ht_home is not null and m.ht_away is not null;
+  end if;
+  return p_pick in ('over', 'yes')
+     and p_market ~ '^((ou|gh|ga|co|ch|ca|k|kh|ka|s|sh|sa|t|fo|th)[0-9]+|btts)$'
      -- gol só vale depois de 3 min de placar parado (VAR), igual a settle_live_overs
-     and (p_market !~ '^(ou|gh|ga|hto|btts)' or coalesce(m.score_changed_at, '-infinity') < now() - interval '3 minutes')
-$$;
+     and (p_market !~ '^(ou|gh|ga|btts)' or coalesce(m.score_changed_at, '-infinity') < now() - interval '3 minutes');
+end $$;
 
 create or replace function public.cashout_quote(p_bet bigint)
  RETURNS jsonb
