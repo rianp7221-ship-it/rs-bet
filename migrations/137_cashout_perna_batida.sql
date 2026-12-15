@@ -5,6 +5,8 @@ returns boolean language sql stable set search_path = public as $$
   select p_pick in ('over', 'yes')
      and p_market ~ '^((ou|gh|ga|hto|co|ch|ca|k|kh|ka|s|sh|sa|t|fo|th)[0-9]+|btts|btts1)$'
      and coalesce(public._provisional_outcome(m, p_market, p_pick) = 'won', false)
+     -- gol só vale depois de 3 min de placar parado (VAR), igual a settle_live_overs
+     and (p_market !~ '^(ou|gh|ga|hto|btts)' or coalesce(m.score_changed_at, '-infinity') < now() - interval '3 minutes')
 $$;
 
 create or replace function public.cashout_quote(p_bet bigint)
