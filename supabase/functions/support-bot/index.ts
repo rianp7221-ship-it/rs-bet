@@ -4,7 +4,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { cors, json } from "../_shared/auth.ts";
 
-const WHATS = "5589999360161";
+const WHATS = "5515981798635";
 // em ordem; se um estiver fora do ar ou lotado, tenta o próximo
 const MODELS = ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemini-flash-lite-latest"];
 const PER_HOUR = 30;
