@@ -493,6 +493,10 @@ async function run(req: Request, sb: Admin, body: { mode?: string; leagues?: unk
           // segue suspenso (10 min acima) enquanto o 365Scores não confirma
           const r = await sourceVoid(sb, feed, m, u.id);
           if (r.error) errors.push(`${m.home} x ${m.away}: ${r.error}`); else if (r.waiting) waiting++; else settled++;
+        } else if (u.regular && !u.completed && u.home != null && u.away != null) {
+          // prorrogação/pênaltis: o placar dos 90 min já é final, os mercados de placar pagam na hora; estatísticas esperam o fim
+          const { error: e } = await sb.rpc("settle_match_score", { p_match: m.id, p_result: u.home > u.away ? "home" : u.home < u.away ? "away" : "draw" });
+          if (e) errors.push(`${m.home} x ${m.away}: ${e.message}`);
         } else if (u.completed && u.home != null && u.away != null) {
           const result = u.home > u.away ? "home" : u.home < u.away ? "away" : "draw";
           const r = await settleFinished(sb, feed, m, u.id, result);
