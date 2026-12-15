@@ -14,6 +14,7 @@ export type FeedScore = { id: string; home: number; away: number; completed: boo
 // ao vivo em 1 chamada para todos os jogos (APIs com feed ao vivo)
 export type LiveUpdate = {
   id: string; home: number | null; away: number | null; completed: boolean;
+  regular?: boolean; // 90 min encerrados (prorrogação/pênaltis): home/away já são o placar final do tempo normal
   ht?: { home: number; away: number } | null; // placar do 1º tempo
   cancelled: boolean; // adiado ou cancelado: trava o mercado
   voided: boolean; // adiado, cancelado ou abandonado: anula as seleções (odd 1)
@@ -117,10 +118,11 @@ const AF_DONE = ["FT", "AET", "PEN"];
 // adiado também anula: a seleção vira odd 1 e o resto do bilhete segue
 const AF_VOID = ["PST", "CANC", "ABD", "AWD", "WO"];
 const AF_CANCEL = AF_VOID;
-// o mercado 1X2 vale só pelos 90 min: na prorrogação/pênaltis usa o placar do tempo normal
-const afGoals = (f: AfFixture) =>
-  ["AET", "PEN"].includes(f.fixture.status.short) && f.score?.fulltime?.home != null && f.score.fulltime.away != null
-    ? f.score.fulltime : f.goals;
+// as apostas valem só pelos 90 min: na prorrogação/pênaltis (em andamento ou encerrados) usa o placar do tempo normal
+const AF_AFTER90 = ["ET", "BT", "P", "AET", "PEN"];
+const afRegular = (f: AfFixture) =>
+  AF_AFTER90.includes(f.fixture.status.short) && f.score?.fulltime?.home != null && f.score.fulltime.away != null;
+const afGoals = (f: AfFixture) => (afRegular(f) ? f.score!.fulltime! : f.goals);
 const afHt = (f: AfFixture) => {
   const h = f.score?.halftime;
   return h?.home != null && h.away != null ? { home: h.home, away: h.away } : null;
@@ -391,7 +393,7 @@ function apiFootball(key: string): OddsProvider {
         out.push({
           id: String(f.fixture.id), home: g.home, away: g.away, ht: afHt(f),
           home_logo: f.teams.home.logo, away_logo: f.teams.away.logo, league_logo: f.league.logo,
-          completed: AF_DONE.includes(st), cancelled: AF_CANCEL.includes(st), voided: AF_VOID.includes(st),
+          completed: AF_DONE.includes(st), regular: afRegular(f), cancelled: AF_CANCEL.includes(st), voided: AF_VOID.includes(st),
           odds: lo ? pick(lo.odds) : null, markets: lo && !locked ? extra(lo.odds) : null,
           minute: f.fixture.status.elapsed != null ? f.fixture.status.elapsed + (f.fixture.status.extra ?? 0) : null, suspended, period: st,
           absent: !lo, starts_at: f.fixture.date,
