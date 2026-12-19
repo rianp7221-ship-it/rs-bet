@@ -1,13 +1,15 @@
 // ops-tick — chamado pelo pg_cron a cada minuto (header x-cron-secret).
 //   1. Envia os e-mails da fila (alerta de aposta alta) pelo Resend, se RESEND_API_KEY estiver salvo.
 //   2. Envia os saques automáticos pelo gateway de PIX (PAYOUT_PROVIDER), se configurado.
-//   3. Reenvia para o push-send as notificações no celular que ficaram pendentes.
+//   3. Envia os avisos da fila de WhatsApp (pedido de saque) pela Evolution API, se EVOLUTION_URL/EVOLUTION_KEY estiverem salvos.
+//   4. Reenvia para o push-send as notificações no celular que ficaram pendentes.
 // Publicar com --no-verify-jwt.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { cors, json } from "../_shared/auth.ts";
 import { payoutProvider } from "../_shared/payments.ts";
 
 type Email = { id: number; to_email: string; subject: string; body: string };
+type Wa = { id: number; to_number: string; body: string };
 type Tx = { id: number; amount: number; pix_key: string; pix_key_type: string };
 
 Deno.serve(async (req) => {
@@ -35,6 +37,30 @@ Deno.serve(async (req) => {
       } catch (err) {
         await sb.rpc("email_result", { p_id: e.id, p_ok: false, p_error: (err as Error).message });
         email.failed++;
+      }
+    }
+  }
+
+  const wa = { configured: false, sent: 0, failed: 0 };
+  const evoUrl = Deno.env.get("EVOLUTION_URL"), evoKey = Deno.env.get("EVOLUTION_KEY");
+  if (evoUrl && evoKey) {
+    wa.configured = true;
+    const inst = Deno.env.get("EVOLUTION_INSTANCE") ?? "saques";
+    const { data } = await sb.rpc("whatsapp_claim", { p_limit: 20 });
+    for (const m of (data ?? []) as Wa[]) {
+      try {
+        const r = await fetch(`${evoUrl.replace(/\/$/, "")}/message/sendText/${inst}`, {
+          method: "POST",
+          headers: { apikey: evoKey, "Content-Type": "application/json" },
+          body: JSON.stringify({ number: m.to_number, text: m.body }),
+          signal: AbortSignal.timeout(15000),
+        });
+        if (!r.ok) throw new Error(`Evolution ${r.status}: ${(await r.text()).slice(0, 200)}`);
+        await sb.rpc("whatsapp_result", { p_id: m.id, p_ok: true, p_error: null });
+        wa.sent++;
+      } catch (err) {
+        await sb.rpc("whatsapp_result", { p_id: m.id, p_ok: false, p_error: (err as Error).message });
+        wa.failed++;
       }
     }
   }
@@ -71,6 +97,7 @@ Deno.serve(async (req) => {
   await sb.from("ops_status").upsert([
     { key: "email", value: email, updated_at: new Date().toISOString() },
     { key: "payout", value: payout, updated_at: new Date().toISOString() },
+    { key: "whatsapp", value: wa, updated_at: new Date().toISOString() },
   ]);
-  return json({ email, payout });
+  return json({ email, whatsapp: wa, payout });
 });
