@@ -32,14 +32,14 @@ begin
   n := left(trim(regexp_replace(n, '[^A-Z0-9 ]', '', 'g')), 25);
   if n = '' then n := 'RECEBEDOR'; end if;
   acc := '0014br.gov.bcb.pix' || format(f, '01', lpad(octet_length(k)::text, 2, '0'), k);
-  s := '000201'
+  s := '000201' || '010211'
     || format(f, '26', lpad(octet_length(acc)::text, 2, '0'), acc)
     || '52040000' || '5303986'
     || format(f, '54', lpad(length(to_char(p_amount, 'FM999999990.00'))::text, 2, '0'), to_char(p_amount, 'FM999999990.00'))
     || '5802BR'
     || format(f, '59', lpad(length(n)::text, 2, '0'), n)
     || '6006BRASIL'
-    || '62070503***'
+    || '62110507RSSAQUE'
     || '6304';
   return s || public._pix_crc16(s);
 end $$;
