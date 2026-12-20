@@ -59,7 +59,12 @@
   addEventListener("resize", () => tabArrows(document.querySelector(".mv-tabs")));
   // Faltas/Laterais (odd do modelo do site): só antes do jogo
   const preOnly = (m, mk) => /^(fo|th)\d/.test(mk) && new Date(m?.starts_at) <= Date.now();
-  const oddRaw = (m, mk, pick) => mk === "bb" ? bbOdd(m, pick) : preOnly(m, mk) ? 0 : Number(mk === "1x2" ? m?.["odd_" + pick] : m?.markets?.[mk]?.[pick]) || 0;
+  // mesma conta do _sel_odd_base: laterais pagam 60% do lucro da linha e Chutes no Gol 75%
+  const oddCut = (mk, o) => {
+    const f = /^th\d/.test(mk) ? 0.6 : /^t(1x2|\d+)$/.test(mk) ? 0.75 : 1;
+    return f < 1 && o > 1 ? Math.max(1.01, Math.floor(Math.round((1 + (o - 1) * f) * 1e4) / 100) / 100) : o;
+  };
+  const oddRaw = (m, mk, pick) => mk === "bb" ? bbOdd(m, pick) : preOnly(m, mk) ? 0 : oddCut(mk, Number(mk === "1x2" ? m?.["odd_" + pick] : m?.markets?.[mk]?.[pick]) || 0);
   // odd turbinada do dia (boost_today): só no palpite escolhido, dentro do prazo e antes do jogo
   let boost = null;
   // mercado próprio "boost": mesma vitória do 1x2, com a odd turbinada e sem cash out; o 1x2 normal continua igual
@@ -417,7 +422,7 @@
     </div>`;
 
   // tela do jogo: mercados em blocos que abrem e fecham, separados por abas
-  const MV_TABS = { all: "Todos", main: "Principais", points: "Pontos", goals: "Gols", corners: "Escanteios", cards: "Cartões", shots: "Chutes", fouls: "Faltas", throwins: "Laterais" };
+  const MV_TABS = { all: "Todos", main: "Principais", points: "Pontos", goals: "Gols", corners: "Escanteios", cards: "Cartões", shots: "Chutes no Gol", fouls: "Faltas", throwins: "Laterais" };
   // placar exato em 3 colunas: vitória da casa, empate, vitória do visitante
   const CS_COLS = [(h, a) => h > a, (h, a) => h === a, (h, a) => h < a];
   const csRows = (m) => {
@@ -449,10 +454,6 @@
     { key: "ko", tab: "cards", name: "Total de Cartões Mais/Menos", rows: (m) => kKeys(m).map((k) => [[k, "over", mkDef(k)[1].over], [k, "under", mkDef(k)[1].under]]) },
     { key: "kh", tab: "cards", name: (m) => `Cartões ${m.home} Mais/Menos`, rows: pxRows("kh") },
     { key: "ka", tab: "cards", name: (m) => `Cartões ${m.away} Mais/Menos`, rows: pxRows("ka") },
-    { key: "s1x2", tab: "shots", name: "Chutes 1X2", rows: (m) => [[["s1x2", "home", m.home], ["s1x2", "draw", "Empate"], ["s1x2", "away", m.away]]] },
-    { key: "so", tab: "shots", name: "Total de Chutes Mais/Menos", rows: (m) => stKeys(m, "s").map((k) => [[k, "over", mkDef(k)[1].over], [k, "under", mkDef(k)[1].under]]) },
-    { key: "sh", tab: "shots", name: (m) => `Chutes ${m.home} Mais/Menos`, rows: pxRows("sh") },
-    { key: "sa", tab: "shots", name: (m) => `Chutes ${m.away} Mais/Menos`, rows: pxRows("sa") },
     { key: "t1x2", tab: "shots", name: "Chutes no Gol 1X2", rows: (m) => [[["t1x2", "home", m.home], ["t1x2", "draw", "Empate"], ["t1x2", "away", m.away]]] },
     { key: "fo", tab: "fouls", name: "Total de Faltas Mais/Menos", rows: pxRows("fo") },
     { key: "th", tab: "throwins", name: "Total de Laterais Mais/Menos", rows: pxRows("th") },
