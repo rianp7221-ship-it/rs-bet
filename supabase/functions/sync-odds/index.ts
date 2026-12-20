@@ -260,7 +260,8 @@ async function mirrorLogo(sb: any, url?: string | null): Promise<string | null> 
 
 type Started = { id: number; external_id: string; home: string; away: string; score_home: number | null; score_away: number | null; suspended_until: string | null;
   odd_home: number | null; odd_draw: number | null; odd_away: number | null; home_logo?: string | null; cashout_odds?: Record<string, number> | null;
-  suspend_reason?: string | null; odds_at?: string | null; odds_seen_at?: string | null; period?: string | null; starts_at: string; ext365_id?: number | null };
+  suspend_reason?: string | null; odds_at?: string | null; odds_seen_at?: string | null; period?: string | null; starts_at: string; ext365_id?: number | null;
+  bb_lh?: number | string | null; bb_la?: number | string | null };
 // odd que salta de uma leitura para a outra costuma ser lance (gol, pênalti, expulsão) antes de o placar chegar.
 // Mede em pontos de probabilidade (1/odd): zebra subindo 8 → 9,5 no fim do jogo (12,5% → 10,5%) não trava; gol (2,0 → 1,4 = 50% → 71%) trava.
 const JUMP_LOCK_MS = 45_000;
@@ -278,7 +279,7 @@ const ROTATE = 6;
 // o /odds/live da API-Football às vezes vem parcial (uma leitura sem parte dos jogos, ~60 s): segura as últimas odds por até este prazo
 const ODDS_GAP_MS = 120_000;
 const LIVE_PAR = 16, LIVE_BUSY_MS = 90_000;
-const SOURCE_LOCKS = ["Mercado suspenso nas casas", "Mercado travado na fonte", "Odds desatualizadas na fonte"];
+const SOURCE_LOCKS = ["Mercado suspenso nas casas", "Mercado travado na fonte", "Odds desatualizadas na fonte", "Odds invertidas na fonte", "Placar desatualizado na fonte"];
 const scoreChanged = (m: Started, home?: number | null, away?: number | null) =>
   home != null && away != null && m.score_home != null && m.score_away != null && (home !== m.score_home || away !== m.score_away);
 
@@ -366,7 +367,7 @@ async function run(req: Request, sb: Admin, body: { mode?: string; leagues?: unk
   if (feed.prefix && !only) await sb.rpc("sync_orphan_matches", { p_prefix: feed.prefix });
 
   // jogos já iniciados e ainda não liquidados (ao vivo)
-  const { data: started } = await sb.from("matches").select("id, external_id, home, away, score_home, score_away, suspended_until, odd_home, odd_draw, odd_away, home_logo, cashout_odds, suspend_reason, odds_at, odds_seen_at, period, starts_at, ext365_id")
+  const { data: started } = await sb.from("matches").select("id, external_id, home, away, score_home, score_away, suspended_until, odd_home, odd_draw, odd_away, home_logo, cashout_odds, suspend_reason, odds_at, odds_seen_at, period, starts_at, ext365_id, bb_lh, bb_la")
     .in("status", ["open", "live"]).lt("starts_at", new Date().toISOString()).not("external_id", "is", null);
   const startedBySport = new Map<string, Started[]>();
   const sportOf = (ext: string) => {
@@ -454,6 +455,12 @@ async function run(req: Request, sb: Admin, body: { mode?: string; leagues?: unk
         const seen = Date.parse(m.odds_seen_at ?? "") || 0;
         const bridged = !!u.absent && !u.suspended && !u.completed && !u.cancelled && m.odd_home != null && Date.now() - seen < ODDS_GAP_MS;
         if (bridged) { u.markets = undefined; patch.odds_at = patch.synced_at; }
+        // placar igual e o favorito do pré-jogo (gols esperados) virou zebra nas odds: fonte com mando trocado (River 0 x 0 a 5,70)
+        const lh = Number(m.bb_lh) || 0, la = Number(m.bb_la) || 0, oh = u.odds?.home ?? 0, oa = u.odds?.away ?? 0;
+        if (oh > 1 && oa > 1 && !u.completed && u.home != null && u.home === u.away && lh > 0 && la > 0
+            && ((lh / la >= 1.6 && oh > oa * 1.5) || (la / lh >= 1.6 && oa > oh * 1.5))) {
+          u.odds = null; u.markets = null; u.suspended = "Odds invertidas na fonte";
+        }
         const co: Record<string, number> = { ...(m.cashout_odds ?? {}) };
         if (u.odds) {
           // ao vivo: odds da fonte sem o ajuste do Gerenciar odds, só o % do ao vivo (odds_live_pct), com teto
