@@ -160,7 +160,7 @@
       if (!(o > 1)) return 0;
       prod *= o;
       if (GOAL_RE.test(mk)) { goal.push([mk, p]); half ||= HALF_RE.test(mk); continue; }
-      st[bbFam(mk)].push([mk, p, (1 / o) / Object.values(m.markets?.[mk] || {}).filter((x) => x > 1).reduce((t, x) => t + 1 / x, 0)]);
+      st[bbFam(mk)].push([mk, p, (1 / Number(m.markets?.[mk]?.[p])) / Object.values(m.markets?.[mk] || {}).filter((x) => x > 1).reduce((t, x) => t + 1 / x, 0)]);
     }
     if (st.s.length && st.t.length) return 0;
     for (const f in st) if (st[f].length) { const q = bbStatQ(f, st[f]); if (!(q > 0)) return 0; pst *= q; }
