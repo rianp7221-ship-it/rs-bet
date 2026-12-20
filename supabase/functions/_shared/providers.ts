@@ -102,7 +102,7 @@ function theOddsApi(key: string): OddsProvider {
 type AfFixture = {
   fixture: { id: number; date: string; status: { short: string; elapsed: number | null; extra?: number | null } };
   league: { id: number; name: string; country: string; logo?: string; flag?: string | null };
-  teams: { home: { name: string; logo?: string }; away: { name: string; logo?: string } };
+  teams: { home: { id?: number; name: string; logo?: string }; away: { id?: number; name: string; logo?: string } };
   goals: { home: number | null; away: number | null };
   score?: { fulltime?: { home: number | null; away: number | null }; halftime?: { home: number | null; away: number | null } };
   events?: { time: { elapsed: number; extra: number | null }; type: string; detail: string }[];
@@ -111,7 +111,10 @@ type AfBet = { id: number; name: string; values: { value: string; odd: string; s
 type AfOdds = { fixture: { id: number }; bookmakers?: { name?: string; bets: AfBet[] }[] };
 // 1X2 de pré-jogo vem da Bet365 (referência do mercado); sem ela, média das casas
 const AF_REF_BOOK = "Bet365";
-type AfLiveOdds = { fixture: { id: number }; status?: { stopped?: boolean; blocked?: boolean; finished?: boolean }; update?: string; odds: AfBet[] };
+type AfLiveOdds = {
+  fixture: { id: number }; status?: { stopped?: boolean; blocked?: boolean; finished?: boolean }; update?: string; odds: AfBet[];
+  teams?: { home?: { id?: number; goals?: number | null }; away?: { id?: number; goals?: number | null } };
+};
 type AfValue = AfBet["values"][number] & { handicap?: string | null };
 
 const AF_DONE = ["FT", "AET", "PEN"];
@@ -388,13 +391,20 @@ function apiFootball(key: string): OddsProvider {
         const stale = lo && at > 0 && Date.now() - at > 180_000 && !AF_DONE.includes(st) && st !== "HT" ? "Odds desatualizadas na fonte" : null;
         // no intervalo a fonte marca "stopped" (bola parada), mas segue com odds válidas: só "blocked" trava
         const locked = !!(lo?.status?.blocked || (lo?.status?.stopped && st !== "HT"));
-        const suspended = AF_PAUSE[st] ?? (locked ? "Mercado travado na fonte" : hotWhy ?? stale);
         const g = afGoals(f);
+        // odds de outro jogo/mando ou de outro placar (River 4 x 0 a 10,00): trava até a fonte corrigir
+        const lt = lo?.teams, o1 = lo ? pick(lo.odds) : null;
+        const wrong = !lo || AF_DONE.includes(st) ? null
+          : (lt?.home?.id && lt.home.id !== f.teams.home.id) || (lt?.away?.id && lt.away.id !== f.teams.away.id) ? "Odds invertidas na fonte"
+          : st !== "HT" && ((lt?.home?.goals != null && lt.home.goals !== f.goals.home) || (lt?.away?.goals != null && lt.away.goals !== f.goals.away)) ? "Placar desatualizado na fonte"
+          : o1?.home && o1.away && g.home != null && g.away != null && ((g.home > g.away && o1.home > o1.away) || (g.away > g.home && o1.away > o1.home)) ? "Odds invertidas na fonte"
+          : null;
+        const suspended = AF_PAUSE[st] ?? (locked ? "Mercado travado na fonte" : hotWhy ?? wrong ?? stale);
         out.push({
           id: String(f.fixture.id), home: g.home, away: g.away, ht: afHt(f),
           home_logo: f.teams.home.logo, away_logo: f.teams.away.logo, league_logo: f.league.logo,
           completed: AF_DONE.includes(st), regular: afRegular(f), cancelled: AF_CANCEL.includes(st), voided: AF_VOID.includes(st),
-          odds: lo ? pick(lo.odds) : null, markets: lo && !locked ? extra(lo.odds) : null,
+          odds: lo && !wrong ? o1 : null, markets: lo && !locked && !wrong ? extra(lo.odds) : null,
           minute: f.fixture.status.elapsed != null ? f.fixture.status.elapsed + (f.fixture.status.extra ?? 0) : null, suspended, period: st,
           absent: !lo, starts_at: f.fixture.date,
         });
