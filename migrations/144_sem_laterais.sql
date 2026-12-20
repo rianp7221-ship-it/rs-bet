@@ -31,9 +31,9 @@ language sql stable set search_path = public as $$
   select case when p_market = 'bb' then public._bb_odd(m, p_pick)
          when p_market ~ '^(fo|th)[0-9]' and (m.status <> 'open' or m.starts_at <= now()) then null
          else (select case when o is null then null
-                           when f < 1 then greatest(1.01, floor((1 + (o - 1) * f) * 100) / 100)
+                           when f < 1 then greatest(1.01, round(floor((1 + (o - 1) * f) * 100) / 100, 2))
                            else o end
-                 from (select case when c > 1 then least(o, c) else o end o,
+                 from (select case when o is not null and c > 1 then least(o, c) else o end o,
                               case when p_market ~ '^th[0-9]' then 0.6 when p_market ~ '^t(1x2|[0-9]+)$' then 0.75 else 1 end f
                          from (select case when coalesce(p_market, '1x2') in ('1x2', 'boost') then
                                         case p_pick when 'home' then m.odd_home when 'draw' then m.odd_draw when 'away' then m.odd_away end
