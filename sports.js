@@ -59,9 +59,10 @@
   addEventListener("resize", () => tabArrows(document.querySelector(".mv-tabs")));
   // Faltas/Laterais (odd do modelo do site): só antes do jogo
   const preOnly = (m, mk) => /^(fo|th)\d/.test(mk) && new Date(m?.starts_at) <= Date.now();
-  // mesma conta do _sel_odd_base: laterais pagam 60% do lucro da linha e Chutes no Gol 75%
+  // mesma conta do _sel_odd_base: vencedor do jogo inteiro; laterais 60% do lucro, Chutes no Gol 75%, o resto oddCutPct%
+  let oddCutPct = 90;
   const oddCut = (mk, o) => {
-    const f = /^th\d/.test(mk) ? 0.6 : /^t(1x2|\d+)$/.test(mk) ? 0.75 : 1;
+    const f = mk === "1x2" || mk === "boost" ? 1 : /^th\d/.test(mk) ? 0.6 : /^t(1x2|\d+)$/.test(mk) ? 0.75 : Math.min(1, oddCutPct / 100);
     return f < 1 && o > 1 ? Math.max(1.01, Math.floor(Math.round((1 + (o - 1) * f) * 1e4) / 100) / 100) : o;
   };
   const oddRaw = (m, mk, pick) => mk === "bb" ? bbOdd(m, pick) : preOnly(m, mk) ? 0 : oddCut(mk, Number(mk === "1x2" ? m?.["odd_" + pick] : m?.markets?.[mk]?.[pick]) || 0);
@@ -80,7 +81,7 @@
     : /^(s1x2|s\d+|sh\d+|sa\d+)$/.test(mk) ? "s" : /^(t1x2|t\d+)$/.test(mk) ? "t" : /^fo\d+$/.test(mk) ? "f" : /^th\d+$/.test(mk) ? "w" : null;
   const bbOk = (mk) => GOAL_RE.test(mk) || !!bbFam(mk);
   let bbMargin = 10;
-  sb.rpc("bb_params").then(({ data }) => { if (data?.margin != null) bbMargin = Number(data.margin); });
+  sb.rpc("bb_params").then(({ data }) => { if (data?.margin != null) bbMargin = Number(data.margin); if (data?.cut != null) oddCutPct = Number(data.cut); });
   const legsOf = (s) => (s ? (s.market === "bb" ? s.pick.split("|").map((l) => l.split(":")) : [[s.market, s.pick]]) : []);
   const ouL = (mk) => Number(mk.replace(/^[a-z]+/, "")) / 10;
   const legWon = (mk, p, h, a, h1 = 0, a1 = 0) => {
@@ -159,7 +160,7 @@
       if (!(o > 1)) return 0;
       prod *= o;
       if (GOAL_RE.test(mk)) { goal.push([mk, p]); half ||= HALF_RE.test(mk); continue; }
-      st[bbFam(mk)].push([mk, p, (1 / o) / Object.values(m.markets?.[mk] || {}).filter((x) => x > 1).reduce((t, x) => t + 1 / x, 0)]);
+      st[bbFam(mk)].push([mk, p, (1 / Number(m.markets?.[mk]?.[p])) / Object.values(m.markets?.[mk] || {}).filter((x) => x > 1).reduce((t, x) => t + 1 / x, 0)]);
     }
     if (st.s.length && st.t.length) return 0;
     for (const f in st) if (st[f].length) { const q = bbStatQ(f, st[f]); if (!(q > 0)) return 0; pst *= q; }
