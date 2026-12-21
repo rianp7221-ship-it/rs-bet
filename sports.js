@@ -525,17 +525,17 @@
     const score = (m) => (heat.get(m.id) || 0) * 2 + fame(m.home) + fame(m.away);
     return [
       { t: "🔥 Em alta", d: "Os jogos que a galera mais está apostando", ms: take(base.filter((m) => heat.has(m.id) && fo(m) < 2.6).sort((a, b) => score(b) - score(a)), 3) },
-      { t: "👑 Favoritos do dia", d: "Os favoritos mais fortes de hoje", ms: take(base.filter((m) => fo(m) >= 1.2 && fo(m) <= 1.6).sort((a, b) => score(b) - score(a) || fo(a) - fo(b)), 3) },
+      { t: "👑 Favoritos", d: "Os favoritos mais fortes de hoje", ms: take(base.filter((m) => fo(m) >= 1.2 && fo(m) <= 1.6).sort((a, b) => score(b) - score(a) || fo(a) - fo(b)), 3) },
       { t: "🚀 Turbo", d: "4 jogos para quem quer ganhar alto", ms: take(base.filter((m) => fo(m) >= 1.6 && fo(m) <= 2.3).sort((a, b) => score(b) - score(a)), 4) },
     ].filter((c) => c.ms.length >= 2).map((c) => ({ ...c, odd: c.ms.reduce((a, m) => a * fo(m), 1) }));
   }
   function paintCombos(home) {
     const el = RS.$("#sp-combos"), cs = home ? combos() : [];
     el.classList.toggle("hidden", !cs.length);
-    RS.$("#sp-combos-list").innerHTML = cs.map((c, i) => `<div class="cb-card cb-${i}"><div class="cb-h"><b>${c.t}</b><small>${c.d}</small></div>
-      <ul>${c.ms.map((m) => `<li><span>${crest(m, fav(m))}${RS.esc(fav(m) === "home" ? m.home : m.away)} vence</span><em>${Number(m["odd_" + fav(m)]).toFixed(2)}</em></li>`).join("")}</ul>
-      <div class="cb-f"><span><small>Odd total</small><b>${c.odd.toFixed(2)}</b></span><span><small>R$ 10 vira</small><b class="cb-win">${brl(10 * c.odd)}</b></span></div>
-      <button type="button" class="cb-go" data-combo="${c.ms.map((m) => m.id + ":" + fav(m)).join(",")}">Apostar neste bilhete</button></div>`).join("");
+    RS.$("#sp-combos-list").innerHTML = cs.map((c, i) => `<div class="cb-card cb-${i}" title="${RS.esc(c.ms.map((m) => (fav(m) === "home" ? m.home : m.away)).join(" + "))}">
+      <div class="cb-h"><b>${c.t}</b><em>odd ${c.odd.toFixed(2)}</em></div>
+      <div class="cb-cr">${c.ms.map((m) => crest(m, fav(m))).join("")}<small>${c.ms.length} jogos</small></div>
+      <button type="button" class="cb-go" data-combo="${c.ms.map((m) => m.id + ":" + fav(m)).join(",")}">R$ 10 vira <b>${brl(10 * c.odd)}</b></button></div>`).join("");
   }
   async function loadSpWins() {
     const el = RS.$("#sp-wins"), { data } = await sb.rpc("sports_winners");

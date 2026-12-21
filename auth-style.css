@@ -1587,3 +1587,10 @@ body.on-casino { background: #1b1d24; }
 .cb-list { align-items: start; }
 .cz .cs-rail.cz-top { grid-auto-columns: max-content; }
 .cz-top-i { width: 168px; } .cz-top-i.d2 { width: 214px; padding-left: 98px; }
+.cb-list { grid-auto-columns: 168px; gap: 8px; }
+.cb-card { padding: 10px; gap: 8px; border-radius: 12px; box-shadow: none; }
+.cb-h { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+.cb-h b { font-size: 13px; white-space: nowrap; } .cb-h em { font-style: normal; font-weight: 900; font-size: 12px; color: var(--primary); }
+.cb-cr { display: flex; align-items: center; } .cb-cr .crest, .cb-cr svg { width: 26px; height: 26px; flex: none; margin-right: -6px; background: #1d1d1d; border-radius: 50%; padding: 2px; }
+.cb-cr small { margin-left: 12px; font-size: 11px; opacity: .7; }
+.cb-go { padding: 8px; font-size: 12px; border-radius: 8px; } .cb-go b { font-weight: 900; }
