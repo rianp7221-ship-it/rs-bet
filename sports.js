@@ -240,13 +240,14 @@
     return (FAME.find(([, r]) => r.test(t)) || [0])[0]; };
   // card grande: jogos dos próximos 4 dias com time famoso (se tiver pouco, 8 dias e campeonato grande); quanto mais perto, melhor
   function featPick(list) {
-    const now = Date.now(), even = list.filter((m) => !(Math.min(Number(m.odd_home) || 9, Number(m.odd_away) || 9) < 1.15));
-    if (even.length >= 3) list = even;
+    const now = Date.now();
     const scored = (days, famous) => list.map((m) => { const f = fame(m.home) + fame(m.away);
       return { m, f, s: f + (bigRank(m.league) >= 0 ? 1 : 0), d: (new Date(m.starts_at) - now) / 864e5 }; })
       .filter((x) => (famous ? x.f > 0 : x.s > 0) && x.d < days).sort((a, b) => (b.s - 0.75 * b.d) - (a.s - 0.75 * a.d));
     let c = scored(4, true);
     if (c.length < 3) c = scored(8, false);
+    const even = c.filter((x) => !(Math.min(Number(x.m.odd_home) || 9, Number(x.m.odd_away) || 9) < 1.15));
+    if (even.length >= 3) c = even;
     const per = {}, pick = c.filter((x) => (per[x.m.league] = (per[x.m.league] || 0) + 1) <= 3).slice(0, 6);
     for (const x of c) if (pick.length < 6 && !pick.includes(x)) pick.push(x);
     return pick.map((x) => x.m).sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at));
