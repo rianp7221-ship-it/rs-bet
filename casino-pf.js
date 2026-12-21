@@ -132,7 +132,7 @@
     }
     const list = onProv(data);
     fill("pf-feat", list.map(tile).join(""));
-    if (!RS.$("#pf-top").children.length) fill("pf-top", list.filter((g) => g.pf_code).slice(0, 10).map((g, i) => `<div class="cz-top-i"><strong>${i + 1}</strong>${pfTile(g)}</div>`).join(""));
+    if (!RS.$("#pf-top").children.length) fill("pf-top", list.filter((g) => g.pf_code).slice(0, 10).map((g, i) => `<div class="cz-top-i${i >= 9 ? " d2" : ""}"><strong>${i + 1}</strong>${pfTile(g)}</div>`).join(""));
     promo("feat", (list.find((g) => g.name === "Gates of Olympus") || list.find((g) => g.image))?.image);
   }
   // Top 10 pelos giros reais dos últimos 7 dias e faixa de ganhadores das últimas 24 h
@@ -141,14 +141,17 @@
     const list = (data || []).filter((g) => !provs.length || provs.some((p) => p.id === g.provider));
     if (list.length < 5) return;
     list.forEach((g) => HOT.add(g.id));
-    fill("pf-top", list.map((g, i) => `<div class="cz-top-i"><strong>${i + 1}</strong>${pfTile(g)}</div>`).join(""));
+    fill("pf-top", list.map((g, i) => `<div class="cz-top-i${i >= 9 ? " d2" : ""}"><strong>${i + 1}</strong>${pfTile(g)}</div>`).join(""));
     root.querySelectorAll(".pf-tile[data-pf]").forEach((b) => HOT.has(b.dataset.pf) && !b.querySelector(".cz-hot") && b.insertAdjacentHTML("afterbegin", '<em class="cz-hot">🔥 Quente</em>'));
   }
   async function loadWins() {
     const el = RS.$("#cz-wins"), { data } = await sb.rpc("casino_winners");
     if (!el || !data?.length) return;
-    const row = data.map((w) => `<span class="cz-win"><img src="${esc(w.image || "")}" alt="" onerror="this.remove()"><b>${esc(w.who)}</b> ganhou <strong>${money(w.win)}</strong> no ${esc(w.game)}${w.mult >= 10 ? ` <i>${Math.round(w.mult)}x</i>` : ""}</span>`).join("");
-    el.innerHTML = `<div class="cz-wins-t" style="animation-duration:${Math.max(20, data.length * 5)}s">${row}${row}</div>`;
+    const cs = data.filter((w) => w.kind !== "sport"), sp = data.filter((w) => w.kind === "sport"), mix = [];
+    for (let k = 0; k < Math.max(cs.length, sp.length); k++) { if (cs[k]) mix.push(cs[k]); if (k % 2 && sp[k >> 1]) mix.push(sp[k >> 1]); }
+    sp.slice(Math.ceil(Math.max(cs.length, sp.length) / 2)).forEach((w) => mix.push(w));
+    const row = mix.map((w) => `<span class="cz-win">${w.image ? `<img src="${esc(w.image)}" alt="" onerror="this.remove()">` : "⚽"}<b>${esc(w.who)}</b> ganhou <strong>${money(w.win)}</strong> ${w.kind === "sport" ? "em" : "no"} ${esc(w.game || "")}${w.mult >= 10 ? ` <i>${w.kind === "sport" ? "odd " + Number(w.mult).toFixed(2) : Math.round(w.mult) + "x"}</i>` : ""}</span>`).join("");
+    el.innerHTML = `<div class="cz-wins-t" style="animation-duration:${Math.max(20, mix.length * 5)}s">${row}${row}</div>`;
     el.classList.remove("hidden");
   }
   async function loadFort() {

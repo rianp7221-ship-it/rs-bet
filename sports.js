@@ -339,6 +339,7 @@
     matches = data.map(live365).map((r) => (old.get(r.id)?.markets ? { ...r, markets: old.get(r.id).markets } : r));
     loadMarkets([...slip.keys()]);
     lastFull = Date.now();
+    sb.rpc("sports_heat").then(({ data }) => { if (data) { heat = new Map(data.map((h) => [h.match_id, h.n])); paint(); } });
     paint();
     loadPools();
     await loadBoost();
@@ -512,7 +513,37 @@
   // Enquanto não chega (ou se o time não tiver foto), fica a foto genérica.
   const ART_SPORT = { futebol: 1, basquete: 1 };
   const art = {}, artWant = new Set();
-  let artTimer = 0, featTop = null;
+  let artTimer = 0, featTop = null, heat = new Map();
+  const brl = (v) => Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  const fav = (m) => (Number(m.odd_home) && Number(m.odd_home) <= Number(m.odd_away || 99) ? "home" : "away");
+  // bilhetes prontos: 3 combos montados com os jogos de hoje/amanhã ainda não começados
+  function combos() {
+    const now = Date.now(), base = matches.filter((m) => m.sport === "Futebol" && !live(m) && !suspended(m) && m.odd_home && m.odd_away
+      && new Date(m.starts_at) - now < 36 * 36e5 && new Date(m.starts_at) > now);
+    const fo = (m) => Number(m["odd_" + fav(m)]), used = new Set();
+    const take = (arr, n) => { const r = []; for (const m of arr) { if (r.length >= n) break; if (!used.has(m.id)) { r.push(m); used.add(m.id); } } return r; };
+    const score = (m) => (heat.get(m.id) || 0) * 2 + fame(m.home) + fame(m.away);
+    return [
+      { t: "🔥 Em alta", d: "Os jogos que a galera mais está apostando", ms: take(base.filter((m) => heat.has(m.id) && fo(m) < 2.6).sort((a, b) => score(b) - score(a)), 3) },
+      { t: "👑 Favoritos", d: "Os favoritos mais fortes de hoje", ms: take(base.filter((m) => fo(m) >= 1.2 && fo(m) <= 1.6).sort((a, b) => score(b) - score(a) || fo(a) - fo(b)), 3) },
+      { t: "🚀 Turbo", d: "4 jogos para quem quer ganhar alto", ms: take(base.filter((m) => fo(m) >= 1.6 && fo(m) <= 2.3).sort((a, b) => score(b) - score(a)), 4) },
+    ].filter((c) => c.ms.length >= 2).map((c) => ({ ...c, odd: c.ms.reduce((a, m) => a * fo(m), 1) }));
+  }
+  function paintCombos(home) {
+    const el = RS.$("#sp-combos"), cs = home ? combos() : [];
+    el.classList.toggle("hidden", !cs.length);
+    RS.$("#sp-combos-list").innerHTML = cs.map((c, i) => `<div class="cb-card cb-${i}" title="${RS.esc(c.ms.map((m) => (fav(m) === "home" ? m.home : m.away)).join(" + "))}">
+      <div class="cb-h"><b>${c.t}</b><em>odd ${c.odd.toFixed(2)}</em></div>
+      <div class="cb-cr">${c.ms.map((m) => crest(m, fav(m))).join("")}<small>${c.ms.length} jogos</small></div>
+      <button type="button" class="cb-go" data-combo="${c.ms.map((m) => m.id + ":" + fav(m)).join(",")}">R$ 10 vira <b>${brl(10 * c.odd)}</b></button></div>`).join("");
+  }
+  async function loadSpWins() {
+    const el = RS.$("#sp-wins"), { data } = await sb.rpc("sports_winners");
+    if (!el || !data?.length) return;
+    const r = data.map((w) => `<span class="cz-win">🏆 <b>${RS.esc(w.who)}</b> ganhou <strong>${brl(w.win)}</strong> em ${RS.esc(w.game || "")}${w.odd >= 5 ? ` <i>odd ${Number(w.odd).toFixed(2)}</i>` : ""}</span>`).join("");
+    el.innerHTML = `<div class="cz-wins-t" style="animation-duration:${Math.max(25, data.length * 6)}s">${r}${r}</div>`;
+    el.classList.remove("hidden");
+  }
   try { localStorage.removeItem("rs-team-art:v2"); } catch {}
   function loadArt() {
     const keys = [...artWant];
@@ -546,8 +577,9 @@
       : `${RS.icon("clock")} ${dayLabel(m.starts_at)} ${hhmm(m.starts_at)}`;
     const big = safeUrl(m.home_logo) && safeUrl(m.away_logo)
       ? `<div class="feat-crests"><img src="${RS.esc(m.home_logo)}" alt=""><img src="${RS.esc(m.away_logo)}" alt=""></div>` : "";
-    return `<div class="feat-card ${sp}${big ? " has-crests" : ""} has-photo" style="${featBg(m, sp.slice(3))}"><div class="feat-top">${top}</div>${big}
-      <div class="feat-teams"><b>${crest(m, "home")}${RS.esc(m.home)}</b><b>${crest(m, "away")}${RS.esc(m.away)}</b></div>${odds(m)}</div>`;
+    const hn = heat.get(m.id), fo = Number(m["odd_" + fav(m)]);
+    return `<div class="feat-card ${sp}${big ? " has-crests" : ""} has-photo" style="${featBg(m, sp.slice(3))}"><div class="feat-top">${top}</div>${hn ? `<em class="feat-hot">🔥 ${hn} apostaram</em>` : ""}${big}
+      <div class="feat-teams"><b>${crest(m, "home")}${RS.esc(m.home)}</b><b>${crest(m, "away")}${RS.esc(m.away)}</b></div>${odds(m)}${fo >= 1.3 && !live(m) ? `<small class="feat-win">R$ 10 no ${RS.esc(fav(m) === "home" ? m.home : m.away)} vira <b>${brl(10 * fo)}</b></small>` : ""}</div>`;
   }
 
   // tela principal: só os jogos de hoje que ainda não começaram
@@ -610,6 +642,8 @@
     featTop = home ? top : null;
     RS.morph(RS.$("#feat-cards"), home ? top.map(feat).join("") : "");
     RS.$("#casino-strip").classList.toggle("hidden", !home);
+    RS.$("#sp-wins").classList.toggle("sp-off", !home);
+    paintCombos(home);
     document.body.classList.toggle("is-home", home);
     const pop = keep(10);
     RS.$("#league-sec").classList.toggle("hidden", !home || !pop.length);
@@ -858,8 +892,15 @@
   }
 
   // ---------- eventos ----------
+  loadSpWins();
   document.addEventListener("click", (e) => {
     const t = e.target;
+    const cb = t.closest("[data-combo]");
+    if (cb) {
+      cb.dataset.combo.split(",").map((x) => x.split(":")).forEach(([id, pk]) => { const c = slip.get(+id); if (!(c?.market === "1x2" && c.pick === pk)) toggle(+id, pk); });
+      document.body.classList.add("slip-open");
+      return;
+    }
     const lb = t.closest("[data-lt]");
     if (lb) { lt = lb.dataset.lt; render(); return; }
     const v = t.closest("[data-view]");
