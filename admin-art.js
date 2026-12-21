@@ -520,7 +520,7 @@
     RS.$("#art-wday").onchange = () => { wbulk = []; RS.$("#art-wbulk-out").hidden = true; };
     RS.$("#art-wall").onclick = async (e) => {
       const btn = e.currentTarget;
-      const k = wkey(), from = Date.parse(`${k}T00:00:00-03:00`);
+      const k = wkey(), from = Date.parse(`${k.replace(/\//g, "-")}T00:00:00-03:00`);
       const { data, error } = await wonQuery().gte("settled_at", new Date(from).toISOString()).lt("settled_at", new Date(from + 864e5).toISOString()).limit(1000);
       if (error) { RS.toast("Erro: " + error.message, "error"); return; }
       const day = pickWon(data);
