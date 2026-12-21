@@ -33,7 +33,10 @@
       const { data } = await sb.from("banners").select("*").order("sort").order("id");
       const promo = `<a class="pt pt-wheel" href="#" data-wheel><span class="pt-ic">${RS.icon("star")}</span><span class="pt-art pc-wheel-art"></span>
           <span class="pt-t"><i class="pt-tag pt-tag-gold">Grátis</i><b>Roda da Sorte</b><small id="pc-wheel-sub">Gire grátis todo dia</small></span></a>
-        <a class="pt pt-wide pt-top hidden" href="#" id="pc-top"></a>`;
+        <a class="pt pt-wide pt-top hidden" href="#" id="pc-top"></a>
+        <a class="pt pt-tips" href="/palpites"><span class="pt-ic">${RS.icon("ball")}</span><span class="pt-emo">🎯</span>
+          <span class="pt-t"><i class="pt-tag pt-tag-lime">Hoje</i><b>Palpites de hoje</b><small>Quem é favorito</small></span></a>
+        <a class="pt pt-rank hidden" href="#" id="pc-rank"></a>`;
       const refer = `<a class="pt pt-wide pt-refer" href="#" data-refer><span class="pt-ic">${RS.icon("gift")}</span><span class="pt-art pt-art-ic">${RS.icon("gift")}</span>
           <span class="pt-t"><i class="pt-tag pt-tag-lime">Bônus</i><small class="pt-kick">Indique um amigo</small><b id="pc-refer-t">Convide e ganhe bônus</b>
           <span class="pt-pill">Convidar pelo WhatsApp</span></span></a>`;
@@ -179,18 +182,11 @@
     if (el && ref?.reward) el.textContent = `Convide e ganhe ${RS.money(ref.reward)}`;
   }
   async function rankCard() {
-    const r = await RS.rpc("referral_ranking").catch(() => null), el = RS.$("#rank-banner");
+    const r = await RS.rpc("referral_ranking").catch(() => null), el = RS.$("#pc-rank");
     if (!el || !r) return;
     const lead = r.top[0], pr = r.prizes || [];
-    el.innerHTML = `<span class="gb-art rk-art" aria-hidden="true"><svg class="rk-m2" viewBox="0 0 32 32"><path d="M10 2h5l3 9h-5zM22 2h-5l-3 9h5z" fill="#1e6bff"/><circle cx="16" cy="20" r="10" fill="#e3e6ee" stroke="#5a3200" stroke-width="2"/><text x="16" y="25" text-anchor="middle" font-size="13" font-weight="900" fill="#5a3200" font-family="Arial">2</text></svg><svg class="rk-cup" viewBox="0 0 64 64"><defs><linearGradient id="rkg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6c2"/><stop offset=".45" stop-color="#ffd23f"/><stop offset="1" stop-color="#d98a00"/></linearGradient></defs>
-        <path d="M18 8h28v14c0 9-6 16-14 16s-14-7-14-16z" fill="url(#rkg)" stroke="#7a4300" stroke-width="2.5"/>
-        <path d="M18 13H9c0 9 4 14 10 15M46 13h9c0 9-4 14-10 15" fill="none" stroke="#7a4300" stroke-width="3" stroke-linecap="round"/>
-        <path d="M28 38h8v8h-8z" fill="#d98a00" stroke="#7a4300" stroke-width="2.5"/><rect x="20" y="46" width="24" height="9" rx="2" fill="#5a3200"/>
-        <path d="M32 14l2.4 5 5.4.6-4 3.7 1.1 5.4L32 26l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6z" fill="#fff"/></svg><svg class="rk-m3" viewBox="0 0 32 32"><path d="M10 2h5l3 9h-5zM22 2h-5l-3 9h5z" fill="#1e6bff"/><circle cx="16" cy="20" r="10" fill="#e3a35c" stroke="#5a3200" stroke-width="2"/><text x="16" y="25" text-anchor="middle" font-size="13" font-weight="900" fill="#5a3200" font-family="Arial">3</text></svg></span>
-      <span class="gb-t"><span class="gb-chip">Ranking da semana</span><b>${pr[0] ? `Até R$ ${Math.round(pr[0])} em freebet` : "Convide e ganhe freebet"}</b>
-      <small>${r.me ? `Você está em <em>${r.me.pos}º</em> com ${r.me.friends} ${r.me.friends === 1 ? "amigo" : "amigos"}`
-        : lead ? `Líder: ${RS.esc(lead.name)} com ${lead.friends} ${lead.friends === 1 ? "amigo" : "amigos"}`
-        : "Os 3 que mais convidarem ganham"}</small></span><span class="gb-go gb-arrow" aria-label="Ver ranking">›</span>`;
+    el.innerHTML = `<span class="pt-ic">${RS.icon("star")}</span><span class="pt-emo">🏆</span><span class="pt-t"><i class="pt-tag pt-tag-gold">Ranking</i>
+      <b>${pr[0] ? `Até R$ ${Math.round(pr[0])} em freebet` : "Convide e ganhe"}</b><small>${r.me ? `Você está em ${r.me.pos}º` : lead ? `Líder: ${RS.esc(lead.name)}` : "Os 3 que mais convidarem"}</small></span>`;
     el.classList.remove("hidden");
   }
   async function poolCard() {
@@ -227,7 +223,7 @@
   document.addEventListener("click", (e) => {
     if (e.target.closest("#pc-strip [data-wheel]")) { e.preventDefault(); openWheel(); return; }
     if (e.target.closest("#pc-strip [data-refer]")) { e.preventDefault(); RS.refer(); return; }
-    if (e.target.closest("#rank-banner")) { e.preventDefault(); RS.ranking(); return; }
+    if (e.target.closest("#rank-banner, #pc-rank")) { e.preventDefault(); RS.ranking(); return; }
     if (e.target.closest("#pool-banner")) { e.preventDefault(); RS.pool(); return; }
     if (e.target.closest("#pc-top") && topPick) {
       e.preventDefault();

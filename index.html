@@ -8,7 +8,7 @@
   <meta name="description" content="Aposte nos principais jogos de futebol e jogue Leão da Sorte, Mines e Dados no cassino REAL SPORTS.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&family=Roboto+Condensed:wght@700;900&family=Roboto+Mono:wght@500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="auth-style.css?v=266">
+  <link rel="stylesheet" href="auth-style.css?v=268">
   <link rel="stylesheet" href="header-fix.css?v=250">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" type="image/png" href="/icons/favicon.png">
@@ -59,15 +59,13 @@
         </div>
         <div class="cz-wins sp-wins hidden" id="sp-wins" aria-label="Ganhadores do futebol"></div>
         <div class="hscroll feat" id="feat-cards"></div>
+        <div class="sp-combos hidden" id="sp-combos"><h3 class="sub-title">⚡ Bilhetes prontos</h3><div class="cb-list" id="sp-combos-list"></div></div>
         <a class="group-banner pool-banner hidden" href="#" id="pool-banner"></a>
-        <a class="group-banner rank-banner hidden" href="#" id="rank-banner"></a>
-        <a class="tips-banner" href="/palpites"><span class="tb-ic">🎯</span><span class="tb-t"><b>Palpites de hoje</b><small>Veja quem é favorito em cada jogo</small></span><span class="tb-go">Ver palpites ›</span></a>
         <div class="casino-strip" id="casino-strip">
           <a class="cs-tile cs-leao" href="leao.html" data-game="leao"><i>🦁</i>Leão da Sorte<small>Cassino</small></a>
           <a class="cs-tile cs-mines" href="#casino" data-game="mines-card"><i>💎</i>Mines<small>Cassino</small></a>
           <a class="cs-tile cs-dice" href="#casino" data-game="dice"><i>🎲</i>Dados<small>Cassino</small></a>
         </div>
-        <div class="sp-combos hidden" id="sp-combos"><h3 class="sub-title">⚡ Bilhetes prontos</h3><div class="cb-list" id="sp-combos-list"></div></div>
         <div class="boost-card hidden" id="boost-card"></div>
         <div class="league-sec" id="league-sec"><h3 class="sub-title">🏆 Ligas populares</h3><div class="league-chips" id="league-chips"></div></div>
         <div class="league-head hidden" id="league-head"></div>
@@ -278,11 +276,11 @@
   <script src="supabase.js?v=246"></script>
   <script src="rs-base.js?v=266"></script>
   <script src="auth-header.js?v=247"></script>
-  <script src="sports.js?v=271"></script>
+  <script src="sports.js?v=272"></script>
   <script src="mines.js?v=246"></script>
   <script src="history.js?v=246"></script>
   <script src="track.js?v=246"></script>
-  <script src="home.js?v=250"></script>
+  <script src="home.js?v=251"></script>
   <script src="casino-pf.js?v=1248"></script>
   <script>
     document.querySelectorAll("[data-ic]").forEach((e) => (e.outerHTML = RS.icon(e.dataset.ic)));
