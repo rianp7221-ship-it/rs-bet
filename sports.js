@@ -246,6 +246,8 @@
       .filter((x) => (famous ? x.f > 0 : x.s > 0) && x.d < days).sort((a, b) => (b.s - 0.75 * b.d) - (a.s - 0.75 * a.d));
     let c = scored(4, true);
     if (c.length < 3) c = scored(8, false);
+    const even = c.filter((x) => !(Math.min(Number(x.m.odd_home) || 9, Number(x.m.odd_away) || 9) < 1.15));
+    if (even.length >= 3) c = even;
     const per = {}, pick = c.filter((x) => (per[x.m.league] = (per[x.m.league] || 0) + 1) <= 3).slice(0, 6);
     for (const x of c) if (pick.length < 6 && !pick.includes(x)) pick.push(x);
     return pick.map((x) => x.m).sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at));
@@ -520,22 +522,29 @@
   function combos() {
     const now = Date.now(), base = matches.filter((m) => m.sport === "Futebol" && !live(m) && !suspended(m) && m.odd_home && m.odd_away
       && new Date(m.starts_at) - now < 36 * 36e5 && new Date(m.starts_at) > now);
-    const fo = (m) => Number(m["odd_" + fav(m)]), used = new Set();
+    const fo = (m) => Number(m["odd_" + fav(m)]), dog = (m) => (fav(m) === "home" ? "away" : "home"), used = new Set();
     const take = (arr, n) => { const r = []; for (const m of arr) { if (r.length >= n) break; if (!used.has(m.id)) { r.push(m); used.add(m.id); } } return r; };
     const score = (m) => (heat.get(m.id) || 0) * 2 + fame(m.home) + fame(m.away);
-    return [
-      { t: "🔥 Em alta", d: "Os jogos que a galera mais está apostando", ms: take(base.filter((m) => heat.has(m.id) && fo(m) < 2.6).sort((a, b) => score(b) - score(a)), 3) },
-      { t: "👑 Favoritos", d: "Os favoritos mais fortes de hoje", ms: take(base.filter((m) => fo(m) >= 1.2 && fo(m) <= 1.6).sort((a, b) => score(b) - score(a) || fo(a) - fo(b)), 3) },
-      { t: "🚀 Turbo", d: "4 jogos para quem quer ganhar alto", ms: take(base.filter((m) => fo(m) >= 1.6 && fo(m) <= 2.3).sort((a, b) => score(b) - score(a)), 4) },
-    ].filter((c) => c.ms.length >= 2).map((c) => ({ ...c, odd: c.ms.reduce((a, m) => a * fo(m), 1) }));
+    const zs = take(base.filter((m) => { const o = Number(m["odd_" + dog(m)]); return o >= 2.5 && o <= 4.5 && o > fo(m); }).sort((a, b) => score(b) - score(a)), 3);
+    const cs = [
+      { t: "🔥 Em alta", ms: take(base.filter((m) => heat.has(m.id) && fo(m) < 2.6).sort((a, b) => score(b) - score(a)), 2) },
+      { t: "👑 Favoritos", ms: take(base.filter((m) => fo(m) >= 1.2 && fo(m) <= 1.6).sort((a, b) => score(b) - score(a) || fo(a) - fo(b)), 2) },
+      { t: "🚀 Turbo", ms: take(base.filter((m) => fo(m) >= 1.6 && fo(m) <= 2.3).sort((a, b) => score(b) - score(a)), 3) },
+    ].filter((c) => c.ms.length >= 2);
+    return cs.map((c, i) => {
+      const legs = c.ms.map((m) => ({ m, pk: fav(m) })), z = zs[i];
+      if (z) legs.push({ m: z, pk: dog(z), z: 1 });
+      return { ...c, legs, odd: legs.reduce((a, l) => a * Number(l.m["odd_" + l.pk]), 1) };
+    });
   }
   function paintCombos(home) {
     const el = RS.$("#sp-combos"), cs = home ? combos() : [];
     el.classList.toggle("hidden", !cs.length);
-    RS.$("#sp-combos-list").innerHTML = cs.map((c, i) => `<div class="cb-card cb-${i}" title="${RS.esc(c.ms.map((m) => (fav(m) === "home" ? m.home : m.away)).join(" + "))}">
+    const nm = (l) => (l.pk === "home" ? l.m.home : l.m.away);
+    RS.$("#sp-combos-list").innerHTML = cs.map((c, i) => `<div class="cb-card cb-${i}" title="${RS.esc(c.legs.map(nm).join(" + "))}">
       <div class="cb-h"><b>${c.t}</b><em>odd ${c.odd.toFixed(2)}</em></div>
-      <div class="cb-cr">${c.ms.map((m) => crest(m, fav(m))).join("")}<small>${c.ms.length} jogos</small></div>
-      <button type="button" class="cb-go" data-combo="${c.ms.map((m) => m.id + ":" + fav(m)).join(",")}">R$ 10 vira <b>${brl(10 * c.odd)}</b></button></div>`).join("");
+      <div class="cb-cr">${c.legs.map((l) => (l.z ? `<span class="cb-z">${crest(l.m, l.pk)}<i>🦓</i></span>` : crest(l.m, l.pk))).join("")}<small>${c.legs.some((l) => l.z) ? "c/ zebra " + RS.esc(nm(c.legs.find((l) => l.z))) : c.legs.length + " jogos"}</small></div>
+      <button type="button" class="cb-go" data-combo="${c.legs.map((l) => l.m.id + ":" + l.pk).join(",")}">R$ 10 vira <b>${brl(10 * c.odd)}</b></button></div>`).join("");
   }
   async function loadSpWins() {
     const el = RS.$("#sp-wins"), { data } = await sb.rpc("sports_winners");
