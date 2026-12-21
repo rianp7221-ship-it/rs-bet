@@ -64,3 +64,4 @@ pre.json { background: var(--card-2); padding: 8px; border-radius: 6px; font-siz
   .art { grid-template-columns: minmax(0, 1fr); }
   .art-list { max-height: 45vh; }
 }
+.art [hidden] { display: none !important; }

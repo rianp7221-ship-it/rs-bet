@@ -485,16 +485,18 @@
       a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
     };
     // bilhetes ganhos e cashouts com lucro dos clientes (sem contas da equipe)
+    const wonQuery = () => sb.from("bets")
+      .select("id,status,stake,total_odd,potential,cashout_amount,settled_at,profiles(full_name,username,is_admin,staff_role),bet_selections(market,pick,odd,status,matches(home,away,league,home_logo,away_logo))")
+      .in("status", ["won", "cashout"]).order("settled_at", { ascending: false });
+    const pickWon = (data) => (data || []).filter((b) => !b.profiles?.is_admin && !b.profiles?.staff_role
+      && (b.status === "won" || Number(b.cashout_amount) > Number(b.stake)))
+      .map((b) => (b.status === "cashout" ? { ...b, potential: b.cashout_amount } : b));
     const loadWon = async () => {
       const el = RS.$("#art-won");
       el.innerHTML = `<p class="muted">Carregando bilhetes…</p>`;
-      const { data, error } = await sb.from("bets")
-        .select("id,status,stake,total_odd,potential,cashout_amount,settled_at,profiles(full_name,username,is_admin,staff_role),bet_selections(market,pick,odd,status,matches(home,away,league,home_logo,away_logo))")
-        .in("status", ["won", "cashout"]).order("settled_at", { ascending: false }).limit(300);
+      const { data, error } = await wonQuery().limit(300);
       if (error) { el.innerHTML = `<p class="empty">Erro: ${esc(error.message)}</p>`; return; }
-      won = (data || []).filter((b) => !b.profiles?.is_admin && !b.profiles?.staff_role
-        && (b.status === "won" || Number(b.cashout_amount) > Number(b.stake)))
-        .map((b) => (b.status === "cashout" ? { ...b, potential: b.cashout_amount } : b)).slice(0, 100);
+      won = pickWon(data).slice(0, 100);
       el.innerHTML = won.length ? won.map((b) => {
         const n = b.bet_selections.length, d = new Date(b.settled_at).toLocaleString("pt-BR", { timeZone: TZ, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
         return `<button class="art-row" data-b="${b.id}"><small>${d} · ${esc(shortName(b.profiles))} · ${n} ${n > 1 ? "seleções" : "seleção"}</small>
@@ -518,8 +520,10 @@
     RS.$("#art-wday").onchange = () => { wbulk = []; RS.$("#art-wbulk-out").hidden = true; };
     RS.$("#art-wall").onclick = async (e) => {
       const btn = e.currentTarget;
-      if (!won) await loadWon();
-      const k = wkey(), day = (won || []).filter((b) => when(b.settled_at).dayKey === k);
+      const k = wkey(), from = Date.parse(`${k.replace(/\//g, "-")}T00:00:00-03:00`);
+      const { data, error } = await wonQuery().gte("settled_at", new Date(from).toISOString()).lt("settled_at", new Date(from + 864e5).toISOString()).limit(1000);
+      if (error) { RS.toast("Erro: " + error.message, "error"); return; }
+      const day = pickWon(data);
       if (!day.length) { RS.toast("Nenhum bilhete batido nesse dia", "error"); return; }
       btn.disabled = true; wbulk = []; RS.$("#art-wbulk-out").hidden = true;
       const c = document.createElement("canvas"), fmt = RS.$("#art-fmt").value, model = RS.$("#art-model").value;
