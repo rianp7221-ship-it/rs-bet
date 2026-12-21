@@ -1594,3 +1594,5 @@ body.on-casino { background: #1b1d24; }
 .cb-cr { display: flex; align-items: center; } .cb-cr .crest, .cb-cr svg { width: 26px; height: 26px; flex: none; margin-right: -6px; background: #1d1d1d; border-radius: 50%; padding: 2px; }
 .cb-cr small { margin-left: 12px; font-size: 11px; opacity: .7; }
 .cb-go { padding: 8px; font-size: 12px; border-radius: 8px; } .cb-go b { font-weight: 900; }
+.cb-z { position: relative; display: inline-flex; } .cb-z i { position: absolute; right: -4px; bottom: -6px; font-size: 12px; font-style: normal; }
+.cb-cr small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
