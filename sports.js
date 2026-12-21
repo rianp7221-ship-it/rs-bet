@@ -543,7 +543,7 @@
     const nm = (l) => (l.pk === "home" ? l.m.home : l.m.away);
     RS.$("#sp-combos-list").innerHTML = cs.map((c, i) => `<div class="cb-card cb-${i}" title="${RS.esc(c.legs.map(nm).join(" + "))}">
       <div class="cb-h"><b>${c.t}</b><em>odd ${c.odd.toFixed(2)}</em></div>
-      <div class="cb-cr">${c.legs.map((l) => (l.z ? `<span class="cb-z">${crest(l.m, l.pk)}<i>🦓</i></span>` : crest(l.m, l.pk))).join("")}<small>${c.legs.some((l) => l.z) ? "c/ zebra " + RS.esc(nm(c.legs.find((l) => l.z))) : c.legs.length + " jogos"}</small></div>
+      <div class="cb-cr">${c.legs.map((l) => crest(l.m, l.pk)).join("")}<small>${c.legs.length} jogos</small></div>
       <button type="button" class="cb-go" data-combo="${c.legs.map((l) => l.m.id + ":" + l.pk).join(",")}">R$ 10 vira <b>${brl(10 * c.odd)}</b></button></div>`).join("");
   }
   async function loadSpWins() {
