@@ -123,7 +123,11 @@ main{max-width:760px;margin:0 auto;padding:16px}h1{font-size:24px;margin:8px 0 4
 .tip{margin-top:10px;padding:10px 12px;background:#f7f8fa;border-left:4px solid #ff4d00;border-radius:8px;font-size:14px}
 .tip small{color:#6b7280}.pr{display:flex;gap:12px;flex-wrap:wrap;margin-top:4px;color:#6b7280;font-size:13px}.pr b{color:#1c1f26}
 .hl{background:#fff4ee;border:1px solid #ffd2bd}.mk-h{margin-top:12px;font-size:13px;font-weight:700;color:#6b7280}.odds.mkg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}.mkg a span{display:block;font-size:14px;font-weight:600;margin:2px 0}.odds a.on span{color:#fff}.ml{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #ffd2bd}.ml small{display:block;color:#6b7280;font-size:13px}.ml b{color:#ff4d00;font-size:17px}.hl .cta{margin:12px 0 0}.disc{font-size:12px;color:#6b7280}
-footer{max-width:760px;margin:20px auto;padding:0 16px 30px;color:#6b7280;font-size:13px}nav.bc{font-size:13px}nav.bc a{color:#ff4d00}`;
+footer{max-width:760px;margin:20px auto;padding:0 16px 30px;color:#6b7280;font-size:13px}nav.bc{font-size:13px}nav.bc a{color:#ff4d00}
+html.v body{background:#262626;color:#f2f2f2}html.v header{background:#126e51}html.v .card,html.v .lg a,html.v .tip,html.v .hl{background:#353535;color:#f2f2f2;border-color:#4a4a4a;box-shadow:none}
+html.v .card a.t,html.v .pr b{color:#f2f2f2}html.v .muted,html.v .odds small,html.v .tip small,html.v .pr,html.v .ml small,html.v .mk-h,html.v .disc,html.v footer{color:#a9a9a9}
+html.v .odds a{background:#404040;border-color:#4a4a4a;color:#f2f2f2}html.v .odds b,html.v .ml b,html.v nav.bc a,html.v footer a{color:#ffdf1b}html.v .tip{border-left-color:#ffdf1b}html.v .ml{border-bottom-color:#4a4a4a}
+html.v .odds a.on,html.v .cta{background:#ffdf1b;border-color:#ffdf1b;color:#1d1d1d}html.v .odds a.on small,html.v .odds a.on b,html.v .odds a.on span{color:#1d1d1d}html.v a{color:inherit}`;
 
 function page({ title, desc, canon, body, ld, noindex }) {
   return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -131,7 +135,7 @@ function page({ title, desc, canon, body, ld, noindex }) {
 ${noindex ? '<meta name="robots" content="noindex">' : ""}<meta name="theme-color" content="#ff4d00">
 <meta property="og:type" content="website"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}">
 <meta property="og:url" content="${esc(canon)}"><meta property="og:site_name" content="Real Sports"><meta property="og:image" content="${esc(new URL("/icons/apple-touch-icon.png", canon).href)}">
-<link rel="icon" type="image/png" href="/icons/favicon.png"><style>${CSS}</style>
+<link rel="icon" type="image/png" href="/icons/favicon.png"><style>${CSS}</style><script>try{if(localStorage.rs_theme!=="classico"){document.documentElement.className="v";document.querySelector('meta[name="theme-color"]').content="#126e51"}}catch(e){}</script>
 ${ld ? `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>` : ""}</head>
 <body><header><a href="/">REAL SPORTS</a><a class="bk" href="/">‹ Voltar ao site</a></header><a class="grp" href="https://chat.whatsapp.com/EpIhV1NKw41CR7v10oVyk1" target="_blank" rel="noopener"><b>Entre no grupo VIP de clientes no WhatsApp</b><span>Entrar ›</span></a><main>${body}</main>
 <a id="slipbar" href="/#sports" hidden><span id="sb-t"></span><span>Apostar ›</span></a>

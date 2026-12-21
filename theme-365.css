@@ -206,3 +206,21 @@ body, button, input, select, textarea { font-family: "Helvetica Neue", Helvetica
 
 /* botão redondo cassino/esportes: ao voltar do cassino ele fica .active, mas o ícone continua escuro sobre o amarelo */
 .bottom-nav a.bn-switch.active svg.i { background: none; color: inherit; }
+
+/* ranking, bolão, saldo, odd turbinada e menu da conta: fundos claros/laranja que sobravam */
+.rk-list li, .pl-card, .fb-row { background: var(--card-2); color: var(--text); border-color: var(--line); }
+.pl-card.pl-done { background: var(--bg-2); }
+.rk-list li.rk-me { background: #3d3a22; outline-color: var(--primary); }
+.rk-list li em { color: var(--green-2); }
+.rk-pos { background: #555; color: #fff; }
+.rk-p1 { background: var(--primary); color: #1d1d1d; } .rk-p2 { background: #c9ced6; color: #1d1d1d; } .rk-p3 { background: #e9a46a; color: #1d1d1d; }
+.ap-who { background: var(--card); }
+.ap-saldo svg.i { background: #3d3a22; color: var(--primary); }
+.row .odd.boost-row { background: #3d3a22; border-color: var(--primary); }
+.boost-card { border-color: var(--primary); box-shadow: none; }
+.bst-top { background: linear-gradient(90deg, var(--g365-2), var(--g365-3)); }
+.bc-boost, .trk-min { color: var(--primary); }
+.tips-banner { border-left-color: var(--primary); }
+.tips-banner .tb-go { background: var(--primary); color: #1d1d1d; }
+.cs-nav button.active, .cz-promo em, .bz-ic { background: linear-gradient(135deg, var(--g365-3), var(--g365)); box-shadow: none; }
+.cs-big .pf-tile { border-color: var(--primary); box-shadow: none; }
