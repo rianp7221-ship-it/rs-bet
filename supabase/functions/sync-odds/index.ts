@@ -793,7 +793,7 @@ async function runBasketLive(sb: Admin): Promise<Response> {
 // ---------- Faltas e Laterais (cron sync-odds-model a cada 5 min) ----------
 // Nenhuma fonte tem odd desses mercados: grava a média esperada de cada time (365Scores, últimos 8 jogos) e o banco
 // monta as linhas e as odds (_model_markets, trigger a0_stat_markets). MODEL_BATCH jogos por rodada, cada um refeito a cada 12 h.
-const MODEL_BATCH = 10, MODEL_TTL_MS = 12 * 3600_000, TEAM_TTL_MS = 24 * 3600_000;
+const MODEL_BATCH = 10, MODEL_TTL_MS = 12 * 3600_000, TEAM_TTL_MS = 24 * 3600_000, MODEL_MIN_GAMES = 5;
 // deno-lint-ignore no-explicit-any
 async function runModel(sb: any): Promise<Response> {
   const now = Date.now();
@@ -818,7 +818,9 @@ async function runModel(sb: any): Promise<Response> {
   for (const m of (list ?? []) as (MatchRef & { id: number })[]) {
     try {
       const t = await teams365(m).catch(() => null);
-      const [h, a] = t ? await Promise.all([form(t.home.id, t.home.name), form(t.away.id, t.away.name)]) : [null, null];
+      // média de poucos jogos (sub-21, base nova) dá linha errada: sem 5 jogos de um dos times, o jogo fica sem Faltas/Laterais
+      const [h, a] = (t ? await Promise.all([form(t.home.id, t.home.name), form(t.away.id, t.away.name)]) : [null, null])
+        .map((f) => (f && f.n >= MODEL_MIN_GAMES ? f : null));
       const mean = (x?: number | null, y?: number | null) => (x != null && y != null ? Math.round(((x + y) / 2) * 100) / 100 : null);
       const patch = { model_at: new Date().toISOString(), fo_lh: mean(h?.fouls_for, a?.fouls_against), fo_la: mean(a?.fouls_for, h?.fouls_against),
         th_lh: mean(h?.throw_for, a?.throw_against), th_la: mean(a?.throw_for, h?.throw_against) };
