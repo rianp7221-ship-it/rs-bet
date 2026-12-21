@@ -426,7 +426,7 @@
     </div>`;
 
   // tela do jogo: mercados em blocos que abrem e fecham, separados por abas
-  const MV_TABS = { all: "Todos", main: "Principais", points: "Pontos", goals: "Gols", corners: "Escanteios", cards: "Cartões", shots: "Chutes no Gol", fouls: "Faltas", throwins: "Laterais" };
+  const MV_TABS = { all: "Todos", main: "Principais", points: "Pontos", goals: "Gols", corners: "Escanteios", cards: "Cartões", shots: "Chutes no Gol", fouls: "Faltas" };
   // placar exato em 3 colunas: vitória da casa, empate, vitória do visitante
   const CS_COLS = [(h, a) => h > a, (h, a) => h === a, (h, a) => h < a];
   const csRows = (m) => {
@@ -460,7 +460,6 @@
     { key: "ka", tab: "cards", name: (m) => `Cartões ${m.away} Mais/Menos`, rows: pxRows("ka") },
     { key: "t1x2", tab: "shots", name: "Chutes no Gol 1X2", rows: (m) => [[["t1x2", "home", m.home], ["t1x2", "draw", "Empate"], ["t1x2", "away", m.away]]] },
     { key: "fo", tab: "fouls", name: "Total de Faltas Mais/Menos", rows: pxRows("fo") },
-    { key: "th", tab: "throwins", name: "Total de Laterais Mais/Menos", rows: pxRows("th") },
     { key: "to", tab: "shots", name: "Total de Chutes no Gol Mais/Menos", rows: (m) => stKeys(m, "t").map((k) => [[k, "over", mkDef(k)[1].over], [k, "under", mkDef(k)[1].under]]) },
   ];
   const mvBtn = (m, [mk, p, label]) => {
