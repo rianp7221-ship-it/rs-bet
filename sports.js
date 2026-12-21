@@ -240,7 +240,8 @@
     return (FAME.find(([, r]) => r.test(t)) || [0])[0]; };
   // card grande: jogos dos próximos 4 dias com time famoso (se tiver pouco, 8 dias e campeonato grande); quanto mais perto, melhor
   function featPick(list) {
-    const now = Date.now();
+    const now = Date.now(), even = list.filter((m) => !(Math.min(Number(m.odd_home) || 9, Number(m.odd_away) || 9) < 1.15));
+    if (even.length >= 3) list = even;
     const scored = (days, famous) => list.map((m) => { const f = fame(m.home) + fame(m.away);
       return { m, f, s: f + (bigRank(m.league) >= 0 ? 1 : 0), d: (new Date(m.starts_at) - now) / 864e5 }; })
       .filter((x) => (famous ? x.f > 0 : x.s > 0) && x.d < days).sort((a, b) => (b.s - 0.75 * b.d) - (a.s - 0.75 * a.d));
@@ -523,14 +524,14 @@
     const fo = (m) => Number(m["odd_" + fav(m)]), dog = (m) => (fav(m) === "home" ? "away" : "home"), used = new Set();
     const take = (arr, n) => { const r = []; for (const m of arr) { if (r.length >= n) break; if (!used.has(m.id)) { r.push(m); used.add(m.id); } } return r; };
     const score = (m) => (heat.get(m.id) || 0) * 2 + fame(m.home) + fame(m.away);
+    const zs = take(base.filter((m) => { const o = Number(m["odd_" + dog(m)]); return o >= 2.5 && o <= 4.5 && o > fo(m); }).sort((a, b) => score(b) - score(a)), 3);
     const cs = [
       { t: "🔥 Em alta", ms: take(base.filter((m) => heat.has(m.id) && fo(m) < 2.6).sort((a, b) => score(b) - score(a)), 2) },
       { t: "👑 Favoritos", ms: take(base.filter((m) => fo(m) >= 1.2 && fo(m) <= 1.6).sort((a, b) => score(b) - score(a) || fo(a) - fo(b)), 2) },
       { t: "🚀 Turbo", ms: take(base.filter((m) => fo(m) >= 1.6 && fo(m) <= 2.3).sort((a, b) => score(b) - score(a)), 3) },
     ].filter((c) => c.ms.length >= 2);
-    const zebras = base.filter((m) => { const o = Number(m["odd_" + dog(m)]); return o >= 2.5 && o <= 4.5; }).sort((a, b) => score(b) - score(a));
-    return cs.map((c) => {
-      const legs = c.ms.map((m) => ({ m, pk: fav(m) })), z = take(zebras, 1)[0];
+    return cs.map((c, i) => {
+      const legs = c.ms.map((m) => ({ m, pk: fav(m) })), z = zs[i];
       if (z) legs.push({ m: z, pk: dog(z), z: 1 });
       return { ...c, legs, odd: legs.reduce((a, l) => a * Number(l.m["odd_" + l.pk]), 1) };
     });
