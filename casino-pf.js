@@ -32,7 +32,8 @@
   const onProv = (list) => list.filter((g) => !g.pf_code || provs.some((p) => p.id === g.provider));
   // imagem de fundo dos atalhos do topo vem de um jogo da própria faixa
   const promo = (s, img) => img && root.querySelectorAll(`.cz-promo[data-sec="${s}"]`).forEach((b) => {
-    if (!b.style.backgroundImage) b.style.backgroundImage = `url("${String(img).replace(/["\\]/g, "")}")`;
+    const av = b.querySelector(".cz-av") || b;
+    if (!av.style.backgroundImage) av.style.backgroundImage = `url("${String(img).replace(/["\\]/g, "")}")`;
   });
 
   function show() {
@@ -60,6 +61,15 @@
   function recent() {
     const meta = recentMeta();
     fill("recent-tiles", recentIds().map((id) => (id.startsWith("pf:") ? (meta[id] ? pfTile({ id, ...meta[id] }) : "") : intTile(id))).join(""));
+    // jogo aberto fora de uma capa (banner, busca) ficava sem foto: busca a imagem no catálogo
+    const miss = recentIds().filter((id) => id.startsWith("pf:") && meta[id] && !meta[id].image);
+    if (miss.length) sb.from("casino_catalog").select("id,image").in("id", miss).then(({ data }) => {
+      const m = recentMeta();
+      (data || []).forEach((g) => { if (m[g.id] && g.image) m[g.id].image = g.image; });
+      if (!(data || []).some((g) => g.image)) return;
+      localStorage.setItem(MKEY, JSON.stringify(m));
+      recent();
+    });
   }
   function remember(id, info) {
     const ids = [id, ...recentIds().filter((x) => x !== id)].slice(0, 12);
@@ -90,7 +100,7 @@
     else if (data.free_fallback > 0) RS.toast(`🎁 ${data.free_fallback} rodadas grátis neste jogo: coloque a aposta no valor mínimo.`, "ok");
     ov.querySelector(".pf-ov-body").innerHTML = `<iframe src="${esc(data.url)}" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
     const g = provs.length && b.closest("[data-pf]");
-    remember(id, { name: data.name || g?.title || "", image: g?.querySelector("img")?.getAttribute("src") || "", provider: data.provider || "" });
+    remember(id, { name: data.name || g?.title || "", image: g?.querySelector("img")?.getAttribute("src") || root.querySelector(`[data-pf="${CSS.escape(id)}"] img`)?.getAttribute("src") || "", provider: data.provider || "" });
   }
 
   // ---------- grade (todos os jogos / busca / filtro / estúdio) ----------
@@ -120,6 +130,7 @@
     }
     const list = onProv(data);
     fill("pf-feat", list.map(tile).join(""));
+    fill("pf-top", list.filter((g) => g.pf_code).slice(0, 10).map((g, i) => `<div class="cz-top-i"><strong>${i + 1}</strong>${pfTile(g)}</div>`).join(""));
     promo("feat", (list.find((g) => g.name === "Gates of Olympus") || list.find((g) => g.image))?.image);
   }
   async function loadFort() {

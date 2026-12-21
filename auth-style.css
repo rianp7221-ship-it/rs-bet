@@ -1514,3 +1514,21 @@ body.on-casino { background: #1b1d24; }
 .push-ask b { display: block; font-size: 13px; }
 .push-ask small { display: block; color: var(--muted); font-size: 12px; }
 @media (max-width: 760px) { .push-ask { bottom: 80px; } }
+
+/* atalhos do topo em círculo com aro brilhante e Top 10 com número grande atrás da capa */
+.cz .cz-promos { grid-auto-columns: 84px !important; gap: 8px; padding: 4px 2px 6px; }
+.cz-promo.cz-ring { aspect-ratio: auto; background: none !important; padding: 0; overflow: visible; align-items: center; justify-content: flex-start; gap: 7px; text-align: center; }
+.cz-ring::before { display: none; }
+.cz-av { width: 72px; height: 72px; border-radius: 50%; display: block; background: #222a44 center / cover no-repeat; border: 3px solid #10141c;
+  box-shadow: 0 0 0 2.5px var(--primary), 0 0 16px color-mix(in srgb, var(--primary) 55%, transparent); transition: transform .18s; }
+.cz-ring:hover .cz-av { transform: scale(1.05); }
+.p-fort .cz-av { background-image: linear-gradient(150deg, #ffb300, #d84315); } .p-feat .cz-av { background-image: linear-gradient(150deg, #7b1fa2, #e91e63); }
+.p-orig .cz-av { background-image: radial-gradient(circle at 70% 25%, #3fd28a, #0b5d48 70%); } .p-slots .cz-av { background-image: linear-gradient(150deg, #c62828, #ff7043); }
+.p-prov .cz-av { background-image: linear-gradient(150deg, #263238, #546e7a); }
+.cz-ring em { top: -2px; left: calc(50% + 16px); width: 24px; height: 24px; border-radius: 50%; font-size: 12px; }
+.cz-ring b { font-size: 11.5px; font-weight: 700; line-height: 1.2; max-width: 84px; }
+.cz .cs-rail.cz-top { grid-auto-columns: 168px; gap: 4px; }
+.cz-top-i { position: relative; padding-left: 52px; scroll-snap-align: start; }
+.cz-top-i strong { position: absolute; left: -2px; bottom: 14px; z-index: 0; font-size: 118px; font-weight: 900; line-height: .8; letter-spacing: -8px;
+  color: #10141c; -webkit-text-stroke: 2.5px var(--primary); font-family: "Roboto Condensed", Roboto, sans-serif; }
+.cz-top-i .pf-tile { position: relative; z-index: 1; width: 100%; }
