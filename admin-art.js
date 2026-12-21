@@ -384,6 +384,15 @@
           </div>
           </div>
           <div id="art-list" class="art-list"><p class="muted">Carregando jogos…</p></div>
+          <div class="art-bulk" id="art-won-ui" hidden>
+            <div class="filters"><select class="input" id="art-wday"><option value="0">Hoje</option><option value="1">Ontem</option></select>
+              <button class="btn btn-primary" id="art-wall" style="flex:1">Gerar todos os bilhetes do dia</button></div>
+            <div class="art-actions" id="art-wbulk-out" hidden>
+              <button class="btn btn-primary" id="art-wsend">${RS.icon("share")} Compartilhar todas</button>
+              <button class="btn btn-outline" id="art-wzip">Baixar .zip</button>
+            </div>
+            <small class="muted" id="art-wbulk-msg">Ganhos e cashouts com lucro do dia escolhido.</small>
+          </div>
           <div id="art-won" class="art-list" style="display:none"></div>
         </div>
         <div class="panel art-view">
@@ -497,10 +506,41 @@
       mode = b.dataset.m; variant = 0;
       RS.$$("#art-mode .chip").forEach((c) => c.classList.toggle("active", c === b));
       RS.$("#art-games-ui").hidden = mode === "won";
+      RS.$("#art-won-ui").hidden = mode !== "won";
       RS.$("#art-list").style.display = mode === "won" ? "none" : "";
       RS.$("#art-won").style.display = mode === "won" ? "" : "none";
       if (mode === "won" && !won) loadWon();
       render();
+    };
+    // todas as artes dos bilhetes que bateram no dia escolhido
+    let wbulk = [];
+    const wkey = () => when(new Date(Date.now() - +RS.$("#art-wday").value * 864e5).toISOString()).dayKey;
+    RS.$("#art-wday").onchange = () => { wbulk = []; RS.$("#art-wbulk-out").hidden = true; };
+    RS.$("#art-wall").onclick = async (e) => {
+      const btn = e.currentTarget;
+      if (!won) await loadWon();
+      const k = wkey(), day = (won || []).filter((b) => when(b.settled_at).dayKey === k);
+      if (!day.length) { RS.toast("Nenhum bilhete batido nesse dia", "error"); return; }
+      btn.disabled = true; wbulk = []; RS.$("#art-wbulk-out").hidden = true;
+      const c = document.createElement("canvas"), fmt = RS.$("#art-fmt").value, model = RS.$("#art-model").value;
+      for (const [i, b] of day.entries()) {
+        btn.textContent = `Gerando ${i + 1} de ${day.length}…`;
+        await drawTicket(c, b, fmt, model, 0);
+        const bl = await new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.9));
+        wbulk.push(new File([bl], `${String(i + 1).padStart(2, "0")}-real-sports-bilhete-${b.id}.jpg`, { type: "image/jpeg" }));
+      }
+      btn.disabled = false; btn.textContent = "Gerar todos os bilhetes do dia";
+      RS.$("#art-wbulk-msg").textContent = `${wbulk.length} artes prontas.`;
+      RS.$("#art-wbulk-out").hidden = false;
+      RS.$("#art-wsend").hidden = !navigator.canShare?.({ files: wbulk });
+    };
+    RS.$("#art-wsend").onclick = async () => {
+      try { await navigator.share({ files: wbulk }); } catch (err) { if (err.name !== "AbortError") RS.toast("Não deu para compartilhar todas; use Baixar .zip", "error"); }
+    };
+    RS.$("#art-wzip").onclick = async () => {
+      const files = await Promise.all(wbulk.map(async (f) => ({ name: f.name, data: new Uint8Array(await f.arrayBuffer()) })));
+      const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(zip(files)), download: `real-sports-bilhetes-${wkey()}.zip` });
+      a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
     };
     RS.$("#art-won").onclick = (e) => {
       const b = e.target.closest("[data-b]"); if (!b) return;
