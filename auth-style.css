@@ -1599,3 +1599,11 @@ body.on-casino { background: #1b1d24; }
 .sp-wins { padding: 4px 0; margin: 0 0 8px; } .sp-wins .cz-win { font-size: 11.5px; } .sp-wins .cz-win i { font-size: 9.5px; }
 .pt-emo { position: absolute; right: 8px; top: 30px; font-size: 54px; line-height: 1; opacity: .9; transform: rotate(-10deg); z-index: 0; }
 .pt-tips { --pt-bg: linear-gradient(150deg, #126e51, #0d5a42 55%, #062a1f); --pt-g: rgba(255,223,27,.3); }
+.pt-svg { position: absolute; z-index: 0; filter: drop-shadow(0 6px 12px rgba(0,0,0,.45)); }
+.pt-trophy { right: 10px; top: 12px; width: 78px; height: 78px; animation: pt-bob 2.6s ease-in-out infinite; }
+.pt-medal { width: 30px; height: 30px; top: 58px; } .pt-medal.m2 { right: 68px; transform: rotate(-14deg); } .pt-medal.m3 { right: 2px; transform: rotate(14deg); }
+.pt-target { right: 6px; top: 10px; width: 82px; height: 82px; animation: pt-bob 2.8s ease-in-out infinite; }
+.pt-rank::before, .pt-tips::before { content: ""; position: absolute; inset: 0; z-index: -1; background: radial-gradient(circle at 75% 30%, rgba(255,255,255,.28), transparent 45%), repeating-linear-gradient(115deg, rgba(255,255,255,.06) 0 12px, transparent 12px 34px); }
+.pt-tips { --pt-bg: linear-gradient(150deg, #1a8a66, #0d5a42 55%, #04261b); }
+.pt-rank .pt-ic, .pt-tips .pt-ic { border-color: var(--primary); }
+@media (prefers-reduced-motion: reduce) { .pt-trophy, .pt-target { animation: none; } }

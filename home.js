@@ -34,7 +34,8 @@
       const promo = `<a class="pt pt-wheel" href="#" data-wheel><span class="pt-ic">${RS.icon("star")}</span><span class="pt-art pc-wheel-art"></span>
           <span class="pt-t"><i class="pt-tag pt-tag-gold">Grátis</i><b>Roda da Sorte</b><small id="pc-wheel-sub">Gire grátis todo dia</small></span></a>
         <a class="pt pt-wide pt-top hidden" href="#" id="pc-top"></a>
-        <a class="pt pt-tips" href="/palpites"><span class="pt-ic">${RS.icon("ball")}</span><span class="pt-emo">🎯</span>
+        <a class="pt pt-tips" href="/palpites"><span class="pt-ic">${RS.icon("ball")}</span><svg class="pt-svg pt-target" viewBox="0 0 64 64" aria-hidden="true"><circle cx="30" cy="34" r="26" fill="#fff"/><circle cx="30" cy="34" r="21" fill="#e5262b"/><circle cx="30" cy="34" r="15" fill="#fff"/><circle cx="30" cy="34" r="9" fill="#e5262b"/><circle cx="30" cy="34" r="3.5" fill="#ffdf1b"/>
+          <path d="M31 33L54 10" stroke="#3b2a1a" stroke-width="3" stroke-linecap="round"/><path d="M54 10l-1-7 4 3 4-1-3 4 3 3-7-2z" fill="#ffdf1b" stroke="#7a5a00" stroke-width="1"/></svg>
           <span class="pt-t"><i class="pt-tag pt-tag-lime">Hoje</i><b>Palpites de hoje</b><small>Quem é favorito</small></span></a>
         <a class="pt pt-rank hidden" href="#" id="pc-rank"></a>`;
       const refer = `<a class="pt pt-wide pt-refer" href="#" data-refer><span class="pt-ic">${RS.icon("gift")}</span><span class="pt-art pt-art-ic">${RS.icon("gift")}</span>
@@ -185,7 +186,12 @@
     const r = await RS.rpc("referral_ranking").catch(() => null), el = RS.$("#pc-rank");
     if (!el || !r) return;
     const lead = r.top[0], pr = r.prizes || [];
-    el.innerHTML = `<span class="pt-ic">${RS.icon("star")}</span><span class="pt-emo">🏆</span><span class="pt-t"><i class="pt-tag pt-tag-gold">Ranking</i>
+    el.innerHTML = `<span class="pt-ic">${RS.icon("star")}</span><svg class="pt-svg pt-trophy" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="ptg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3a0"/><stop offset=".5" stop-color="#ffd21f"/><stop offset="1" stop-color="#d98a00"/></linearGradient></defs>
+          <path d="M18 8h28v14c0 9-6 16-14 16s-14-7-14-16z" fill="url(#ptg)" stroke="#7a4300" stroke-width="2"/><path d="M18 13H9c0 9 4 14 10 15M46 13h9c0 9-4 14-10 15" fill="none" stroke="#7a4300" stroke-width="3" stroke-linecap="round"/>
+          <path d="M28 38h8v8h-8z" fill="#d98a00" stroke="#7a4300" stroke-width="2"/><rect x="20" y="46" width="24" height="9" rx="2" fill="#5a3200"/>
+          <path d="M32 14l2.4 5 5.4.6-4 3.7 1.1 5.4L32 26l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6z" fill="#fff"/></svg>
+          <svg class="pt-svg pt-medal m2" viewBox="0 0 32 32" aria-hidden="true"><path d="M10 2h5l3 9h-5zM22 2h-5l-3 9h5z" fill="#1e6bff"/><circle cx="16" cy="20" r="10" fill="#e3e6ee" stroke="#5a5a5a" stroke-width="2"/><text x="16" y="25" text-anchor="middle" font-size="13" font-weight="900" fill="#444">2</text></svg>
+          <svg class="pt-svg pt-medal m3" viewBox="0 0 32 32" aria-hidden="true"><path d="M10 2h5l3 9h-5zM22 2h-5l-3 9h5z" fill="#1e6bff"/><circle cx="16" cy="20" r="10" fill="#e3a35c" stroke="#5a3200" stroke-width="2"/><text x="16" y="25" text-anchor="middle" font-size="13" font-weight="900" fill="#5a3200">3</text></svg><span class="pt-t"><i class="pt-tag pt-tag-gold">Ranking</i>
       <b>${pr[0] ? `Até R$ ${Math.round(pr[0])} em freebet` : "Convide e ganhe"}</b><small>${r.me ? `Você está em ${r.me.pos}º` : lead ? `Líder: ${RS.esc(lead.name)}` : "Os 3 que mais convidarem"}</small></span>`;
     el.classList.remove("hidden");
   }
