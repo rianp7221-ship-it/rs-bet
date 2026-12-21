@@ -8,7 +8,7 @@
   <meta name="description" content="Aposte nos principais jogos de futebol e jogue Leão da Sorte, Mines e Dados no cassino REAL SPORTS.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&family=Roboto+Condensed:wght@700;900&family=Roboto+Mono:wght@500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="auth-style.css?v=262">
+  <link rel="stylesheet" href="auth-style.css?v=263">
   <link rel="stylesheet" href="header-fix.css?v=250">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" type="image/png" href="/icons/favicon.png">
@@ -99,15 +99,16 @@
           <button type="button" class="cz-promo cz-ring p-slots" data-sec="slots"><i class="cz-av"></i><em>🎰</em><b>Todos os jogos</b></button>
           <button type="button" class="cz-promo cz-ring p-prov" data-sec="prov"><i class="cz-av"></i><em>🏢</em><b>Estúdios</b></button>
         </div>
+        <div class="cz-wins cz-lobby hidden" id="cz-wins" aria-label="Ganhadores agora"></div>
         <div class="cs-nav cz-cats" id="cat-chips"><button class="active" data-sec="all">❤️ Para Você</button><button data-sec="feat">🔥 Mais jogados</button><button data-sec="fort">🐯 Fortuna</button><button data-sec="orig">💎 Originais</button><button data-sec="prov">🏢 Estúdios</button></div>
         <div class="cz-tags cz-lobby" id="cz-tags"><button type="button" class="cz-find" id="cz-find" aria-label="Buscar jogo">🔍</button><button type="button" data-tag="Fortune">Fortune</button><button type="button" data-tag="Megaways">Megaways</button><button type="button" data-tag="Olympus">Olympus</button><button type="button" data-tag="Bonanza">Bonanza</button><button type="button" data-tag="Dragon">Dragon</button><button type="button" data-tag="Book">Book</button><button type="button" data-tag="Wild">Wild</button><button type="button" data-tag="Gold">Gold</button></div>
         <div class="cs-search hidden" id="cz-search"><input class="input" id="pf-q" type="search" placeholder="🔍 Buscar jogo (ex.: Fortune Tiger)"></div>
-        <div class="cz-banner cz-lobby">
+        <div class="cz-banner cz-lobby"><i class="cz-shine"></i>
           <div class="cz-ban-txt"><small>Real Sports</small><h3>Jogos da Fortuna</h3><p>Tiger, Ox, Mouse, Rabbit e mais.</p><button type="button" class="cz-more" data-sec="fort">Mostrar mais ›</button></div>
           <span class="cz-ban-art" id="cz-ban-art"></span>
         </div>
         <div class="cs-sec hidden" data-sec="recent" id="recent-wrap" data-empty="1"><div class="cs-head"><h2>Continuar jogando</h2><div class="cz-hr"><span class="cs-arr"><button type="button" data-arr="-1" aria-label="Anterior">‹</button><button type="button" data-arr="1" aria-label="Próximo">›</button></span><button type="button" class="cz-count" data-sec="recent">Ver todos</button></div></div><div class="cs-rail" id="recent-tiles"></div></div>
-        <div class="cs-sec hidden" data-sec="top" data-empty="1"><div class="cs-head"><h2>🏆 Top 10 do cassino</h2><div class="cz-hr"><span class="cs-arr"><button type="button" data-arr="-1" aria-label="Anterior">‹</button><button type="button" data-arr="1" aria-label="Próximo">›</button></span></div></div><div class="cs-rail cz-top" id="pf-top"></div></div>
+        <div class="cs-sec hidden" data-sec="top" data-empty="1"><div class="cs-head"><h2>🏆 Top 10 da semana</h2><div class="cz-hr"><span class="cs-arr"><button type="button" data-arr="-1" aria-label="Anterior">‹</button><button type="button" data-arr="1" aria-label="Próximo">›</button></span></div></div><div class="cs-rail cz-top" id="pf-top"></div></div>
         <div class="cs-sec hidden" data-sec="feat" data-empty="1"><div class="cs-head"><h2>Mais jogados</h2><div class="cz-hr"><span class="cs-arr"><button type="button" data-arr="-1" aria-label="Anterior">‹</button><button type="button" data-arr="1" aria-label="Próximo">›</button></span><button type="button" class="cz-count" data-sec="feat">Ver todos</button></div></div><div class="cs-rail" id="pf-feat"></div></div>
         <div class="cs-sec hidden" data-sec="fort" data-empty="1"><div class="cs-head"><h2>Jogos da Fortuna</h2><div class="cz-hr"><span class="cs-arr"><button type="button" data-arr="-1" aria-label="Anterior">‹</button><button type="button" data-arr="1" aria-label="Próximo">›</button></span><button type="button" class="cz-count" data-sec="fort">Ver todos</button></div></div><div class="cs-rail" id="pf-fort"></div></div>
         <div class="cs-sec" data-sec="orig"><div class="cs-head"><h2>Originais Real Sports</h2></div>
@@ -280,7 +281,7 @@
   <script src="history.js?v=246"></script>
   <script src="track.js?v=246"></script>
   <script src="home.js?v=250"></script>
-  <script src="casino-pf.js?v=1246"></script>
+  <script src="casino-pf.js?v=1247"></script>
   <script>
     document.querySelectorAll("[data-ic]").forEach((e) => (e.outerHTML = RS.icon(e.dataset.ic)));
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});

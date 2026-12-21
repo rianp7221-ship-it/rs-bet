@@ -20,7 +20,9 @@
   const nice = (n) => NAMES[n] || (n.length <= 4 ? n : n.charAt(0) + n.slice(1).toLowerCase());
   const pname = (id) => nice(provs.find((p) => p.id === id)?.name || "");
   const byPop = (a, b) => (POP.indexOf(a.name) + 1 || 99) - (POP.indexOf(b.name) + 1 || 99);
-  const pfTile = (g) => `<button class="pf-tile" data-pf="${esc(g.id)}" title="${esc(g.name)}">
+  const HOT = new Set();
+  const money = (v) => Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  const pfTile = (g) => `<button class="pf-tile" data-pf="${esc(g.id)}" title="${esc(g.name)}">${HOT.has(g.id) ? '<em class="cz-hot">🔥 Quente</em>' : ""}
       <img loading="lazy" src="${esc(g.image || "")}" alt="" onerror="this.style.visibility='hidden'"><span>${esc(g.name)}<small>${esc(pname(g.provider))}</small></span></button>`;
   // jogo próprio (Leão, Mines, Dados) no formato das faixas, a partir do card da seção Originais
   const intTile = (game) => {
@@ -130,8 +132,24 @@
     }
     const list = onProv(data);
     fill("pf-feat", list.map(tile).join(""));
-    fill("pf-top", list.filter((g) => g.pf_code).slice(0, 10).map((g, i) => `<div class="cz-top-i"><strong>${i + 1}</strong>${pfTile(g)}</div>`).join(""));
+    if (!RS.$("#pf-top").children.length) fill("pf-top", list.filter((g) => g.pf_code).slice(0, 10).map((g, i) => `<div class="cz-top-i"><strong>${i + 1}</strong>${pfTile(g)}</div>`).join(""));
     promo("feat", (list.find((g) => g.name === "Gates of Olympus") || list.find((g) => g.image))?.image);
+  }
+  // Top 10 pelos giros reais dos últimos 7 dias e faixa de ganhadores das últimas 24 h
+  async function loadTop() {
+    const { data } = await sb.rpc("casino_top10");
+    const list = (data || []).filter((g) => !provs.length || provs.some((p) => p.id === g.provider));
+    if (list.length < 5) return;
+    list.forEach((g) => HOT.add(g.id));
+    fill("pf-top", list.map((g, i) => `<div class="cz-top-i"><strong>${i + 1}</strong>${pfTile(g)}</div>`).join(""));
+    root.querySelectorAll(".pf-tile[data-pf]").forEach((b) => HOT.has(b.dataset.pf) && !b.querySelector(".cz-hot") && b.insertAdjacentHTML("afterbegin", '<em class="cz-hot">🔥 Quente</em>'));
+  }
+  async function loadWins() {
+    const el = RS.$("#cz-wins"), { data } = await sb.rpc("casino_winners");
+    if (!el || !data?.length) return;
+    const row = data.map((w) => `<span class="cz-win"><img src="${esc(w.image || "")}" alt="" onerror="this.remove()"><b>${esc(w.who)}</b> ganhou <strong>${money(w.win)}</strong> no ${esc(w.game)}${w.mult >= 10 ? ` <i>${Math.round(w.mult)}x</i>` : ""}</span>`).join("");
+    el.innerHTML = `<div class="cz-wins-t" style="animation-duration:${Math.max(20, data.length * 5)}s">${row}${row}</div>`;
+    el.classList.remove("hidden");
   }
   async function loadFort() {
     const { data } = await sb.from("casino_catalog").select(COLS).in("id", FORT).eq("active", true);
@@ -212,11 +230,12 @@
   new MutationObserver(() => show()).observe(root.querySelector(".cs-orig"), { attributes: true, subtree: true, attributeFilter: ["style"] });
   recent();
   loadFeat();
+  loadWins();
   sb.from("casino_providers").select("id,name,image").like("id", "pf-%").eq("active", true).order("name").then(({ data }) => {
     provs = data || [];
     if (!provs.length) return;
     prov.insertAdjacentHTML("beforeend", provs.map((p) => `<option value="${esc(p.id)}">${esc(nice(p.name))}</option>`).join(""));
     RS.$("#pf-wrap").dataset.empty = "";
-    recent(); loadFeat(); loadFort(); loadProvs(); buildStudios(); load(true); show();
+    recent(); loadFeat(); loadTop(); loadFort(); loadProvs(); buildStudios(); load(true); show();
   });
 })();
