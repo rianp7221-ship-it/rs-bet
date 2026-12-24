@@ -224,3 +224,9 @@ body, button, input, select, textarea { font-family: "Helvetica Neue", Helvetica
 .tips-banner .tb-go { background: var(--primary); color: #1d1d1d; }
 .cs-nav button.active, .cz-promo em, .bz-ic { background: linear-gradient(135deg, var(--g365-3), var(--g365)); box-shadow: none; }
 .cs-big .pf-tile { border-color: var(--primary); box-shadow: none; }
+
+/* chat do suporte: fundo escuro e texto claro (o balão do atendente era branco com texto claro) */
+.sp-log { background: var(--bg-2); }
+.sp-bot { background: var(--card); color: var(--text); border-color: var(--line); }
+.sp-user { color: var(--primary-ink); }
+.sp-chip { background: transparent; }
