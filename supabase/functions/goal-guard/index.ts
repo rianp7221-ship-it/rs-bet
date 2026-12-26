@@ -88,7 +88,7 @@ Deno.serve(async (req) => {
 
   const now = Date.now();
   let matched = 0, locked = 0;
-  const var365: { m: Live; gid: string; flip: boolean | null }[] = [];
+  const var365: { m: Live; gid: string; flip: boolean }[] = [];
   for (const m of live) {
     const mh = tokens(m.home), ma = tokens(m.away);
     let best: { ev: Ev; h: number; a: number } | null = null, bestScore = 0, tie = false;
@@ -118,7 +118,8 @@ Deno.serve(async (req) => {
       const th = tokens(s365.x.home), ta = tokens(s365.x.away);
       const straight = hits(mh, th) && hits(ma, ta) ? hits(mh, th) + hits(ma, ta) : 0;
       const swapped = hits(mh, ta) && hits(ma, th) ? hits(mh, ta) + hits(ma, th) : 0;
-      var365.push({ m, gid: s365.x.id.slice(4), flip: straight === swapped ? null : swapped > straight });
+      // só um time parecido (Al Hilal x Al Hilal Omdurman) = outro jogo: não usa relógio, odds nem lances de lá
+      if (straight !== swapped) var365.push({ m, gid: s365.x.id.slice(4), flip: swapped > straight });
     }
     for (const { x, tie: t } of bySrc.values()) {
       if (t) continue;
@@ -141,7 +142,7 @@ Deno.serve(async (req) => {
   // relógio exato do 365Scores + VAR/pênalti/vermelho no 365Scores (aparece lá antes da API-Football): trava enquanto o lance é do minuto atual ou do anterior
   let vars = 0;
   // placar da lista do 365Scores (a mesma chamada de cada rodada): se ela falha, o jogo sai de var365 e o placar volta para null
-  const sc365 = new Map(var365.filter((v) => v.flip !== null).map((v) => {
+  const sc365 = new Map(var365.map((v) => {
     const x = ext.find((e) => e.id === `365:${v.gid}`)!;
     return [v.m.id, v.flip ? [x.a, x.h] : [x.h, x.a]] as const;
   }));
@@ -152,7 +153,7 @@ Deno.serve(async (req) => {
       .map((m) => sb.from("matches").update({ score365_home: sc365.get(m.id)![0], score365_away: sc365.get(m.id)![1] }).eq("id", m.id)),
   ]);
   await Promise.all(var365.map(async ({ m, gid, flip }) => {
-    const noOdds = flip !== null && ((Date.parse(m.suspended_until ?? "") || 0) > now && SOURCE_LOCKS.includes(m.suspend_reason ?? "")
+    const noOdds = ((Date.parse(m.suspended_until ?? "") || 0) > now && SOURCE_LOCKS.includes(m.suspend_reason ?? "")
       || !((Date.parse(m.odds_at ?? "") || 0) > now - 30_000));
     const [g, lines] = await Promise.all([
       get(`https://webws.365scores.com/web/game/?appTypeId=5&langId=1&timezoneName=UTC&userCountryId=21&gameId=${gid}`).then((j) => j?.game).catch(() => null),
