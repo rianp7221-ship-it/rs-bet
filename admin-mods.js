@@ -822,6 +822,36 @@
     await mon();
   }
 
-  window.RSmods = Object.assign(window.RSmods || {}, { users, finance, sports, risk, bonus, casino, loaded: true });
+
+  // ---------- WHATSAPP: clientes que cadastraram o celular ----------
+  async function whatsapp() {
+    const { table, head } = A();
+    const fone = (p) => `(${p.slice(2, 4)}) ${p.slice(4, 9)}-${p.slice(9)}`;
+    main().innerHTML = head("WhatsApp", `<button class="btn btn-outline" id="wa-copy">Copiar números</button>`) + `
+      <div class="filters panel">
+        <input class="input" id="wa-q" placeholder="Nome, e-mail ou número" style="min-width:220px">
+        <select class="input" id="wa-f"><option value="">Todos</option><option value="dep">Já depositaram</option><option value="nodep">Nunca depositaram</option><option value="idle">Sem apostar há 7 dias</option></select>
+      </div><div id="wa-list"><p class="muted">Carregando…</p></div>`;
+    const all = await RS.rpc("admin_whatsapp_users").catch((e) => { RS.toast(e.message, "error"); return []; });
+    let shown = all;
+    const draw = () => {
+      const q = RS.$("#wa-q").value.trim().toLowerCase(), qd = q.replace(/\D/g, ""), f = RS.$("#wa-f").value, week = Date.now() - 7 * 864e5;
+      shown = all.filter((u) => (!q || (u.full_name || "").toLowerCase().includes(q) || (u.email || "").toLowerCase().includes(q) || (qd && u.phone.includes(qd)))
+        && (!f || (f === "dep" ? u.deposits > 0 : f === "nodep" ? !(u.deposits > 0) : !u.last_bet || new Date(u.last_bet) < week)));
+      RS.$("#wa-list").innerHTML = `<p class="muted small" style="margin-bottom:6px">${shown.length} de ${all.length} cliente(s) com WhatsApp</p>` + table(
+        ["Cliente", "WhatsApp", "Depósitos", "Último depósito", "Última aposta", "Saldo"], shown.map((u) => [
+          `<a href="#" data-open-user="${u.id}" style="color:var(--primary)"><b>${esc(u.full_name || u.email)}</b></a><br><small>${esc(u.email)}</small>${u.blocked ? ' <span class="badge b-lost">bloqueado</span>' : ""}`,
+          `<a href="https://wa.me/${u.phone}" target="_blank" rel="noopener" style="color:var(--primary)">${fone(u.phone)}</a>`,
+          M(u.deposits), u.last_deposit ? RS.date(u.last_deposit) : "-", u.last_bet ? RS.date(u.last_bet) : "-", M(u.balance)]), "Nenhum cliente com WhatsApp.");
+    };
+    let t;
+    RS.$("#wa-q").oninput = () => { clearTimeout(t); t = setTimeout(draw, 250); };
+    RS.$("#wa-f").onchange = draw;
+    RS.$("#wa-copy").onclick = () => navigator.clipboard.writeText(shown.map((u) => "+" + u.phone).join("\n"))
+      .then(() => RS.toast(`${shown.length} número(s) copiado(s)`, "ok"), () => RS.toast("Não deu para copiar", "error"));
+    draw();
+  }
+
+  window.RSmods = Object.assign(window.RSmods || {}, { users, whatsapp, finance, sports, risk, bonus, casino, loaded: true });
   if (window.RSadmin?.ready) window.RSadmin.ready();
 })();
