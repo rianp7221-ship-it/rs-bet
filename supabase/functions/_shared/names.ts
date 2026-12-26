@@ -10,3 +10,20 @@ export const tokens = (s: string) => {
   return t;
 };
 export const hits = (a: Set<string>, b: Set<string>) => [...a].filter((t) => b.has(t)).length;
+// grafias diferentes da mesma palavra entre fontes ("kahraba"/"kahrbaa", "larisa"/"larissa", "baladiyyat"/"baladiyet"):
+// palavras de 5+ letras com a mesma inicial e até 1 diferença (2 com 8+ letras; troca de 2 letras vizinhas conta 1)
+function close(a: string, b: string): boolean {
+  if (a === b) return true;
+  const n = Math.min(a.length, b.length);
+  if (n < 5 || a[0] !== b[0]) return false;
+  const max = n >= 8 ? 2 : 1;
+  if (Math.abs(a.length - b.length) > max) return false;
+  const d = Array.from({ length: a.length + 1 }, (_, i) => Array.from({ length: b.length + 1 }, (_, j) => (i ? (j ? 0 : i) : j)));
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+  }
+  return d[a.length][b.length] <= max;
+}
+// como hits, mas aceita grafia parecida: usar só onde os DOIS times precisam bater
+export const near = (a: Set<string>, b: Set<string>) => [...a].filter((t) => [...b].some((u) => close(t, u))).length;

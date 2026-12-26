@@ -5,7 +5,7 @@
 // O placar do 365Scores também vai para score365_home/away (só exibição no site; a liquidação segue a API-Football).
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { cors, json } from "../_shared/auth.ts";
-import { hits, tokens } from "../_shared/names.ts";
+import { hits, near, tokens } from "../_shared/names.ts";
 
 const ESPN: Record<string, string> = {
   "Brazil Série A": "bra.1", "Brazil Série B": "bra.2", "Copa do Brasil": "bra.copa_do_brazil",
@@ -116,8 +116,8 @@ Deno.serve(async (req) => {
     if (s365 && !s365.tie) {
       // placar na tela só com os dois times batendo e mandante/visitante sem dúvida
       const th = tokens(s365.x.home), ta = tokens(s365.x.away);
-      const straight = hits(mh, th) && hits(ma, ta) ? hits(mh, th) + hits(ma, ta) : 0;
-      const swapped = hits(mh, ta) && hits(ma, th) ? hits(mh, ta) + hits(ma, th) : 0;
+      const straight = near(mh, th) && near(ma, ta) ? near(mh, th) + near(ma, ta) : 0;
+      const swapped = near(mh, ta) && near(ma, th) ? near(mh, ta) + near(ma, th) : 0;
       // só um time parecido (Al Hilal x Al Hilal Omdurman) = outro jogo: não usa relógio, odds nem lances de lá
       if (straight !== swapped) var365.push({ m, gid: s365.x.id.slice(4), flip: swapped > straight });
     }
