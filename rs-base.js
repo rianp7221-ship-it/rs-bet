@@ -53,6 +53,11 @@ const RS = {
     }
     return d;
   },
+  phone(v) {
+    const d = String(v || "").replace(/\D/g, "").replace(/^55(?=\d{11}$)/, "");
+    return /^[1-9][1-9]9\d{8}$/.test(d) ? d : null;
+  },
+  phoneMask: (v) => String(v || "").replace(/\D/g, "").replace(/^55(?=\d{11})/, "").slice(0, 11).replace(/^(\d{2})(\d)/, "($1) $2").replace(/(\d{5})(\d{1,4})$/, "$1-$2"),
   cpfMask: (v) => String(v || "").replace(/\D/g, "").slice(0, 11).replace(/(\d{3})(\d)/, "$1.$2").replace(/(\d{3})(\d)/, "$1.$2").replace(/(\d{3})(\d{1,2})$/, "$1-$2"),
   async profile() {
     const u = await RS.user();
