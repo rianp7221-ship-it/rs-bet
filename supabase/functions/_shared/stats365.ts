@@ -1,5 +1,5 @@
 // estatísticas finais do 365Scores (escanteios, cartões, chutes): reserva para quando a API principal não tem o dado da liga
-import { hits, tokens } from "./names.ts";
+import { hits, near, tokens } from "./names.ts";
 
 const BASE = "https://webws.365scores.com/web";
 const QS = "appTypeId=5&langId=1&timezoneName=UTC&userCountryId=21";
@@ -16,8 +16,8 @@ const dmy = (t: number) => { const d = new Date(t); return `${String(d.getUTCDat
 // lado a lado (true) ou invertido (false); null = não é o mesmo jogo. Exige nome parecido nos dois times.
 function side(m: MatchRef, g: G365): boolean | null {
   const mh = tokens(m.home), ma = tokens(m.away), gh = tokens(g.homeCompetitor.name), ga = tokens(g.awayCompetitor.name);
-  const same = hits(mh, gh) && hits(ma, ga) ? hits(mh, gh) + hits(ma, ga) : 0;
-  const swap = hits(mh, ga) && hits(ma, gh) ? hits(mh, ga) + hits(ma, gh) : 0;
+  const same = near(mh, gh) && near(ma, ga) ? near(mh, gh) + near(ma, ga) : 0;
+  const swap = near(mh, ga) && near(ma, gh) ? near(mh, ga) + near(ma, gh) : 0;
   return same > swap ? true : swap > same ? false : null;
 }
 const days = new Map<string, { at: number; games: Promise<G365[]> }>();
