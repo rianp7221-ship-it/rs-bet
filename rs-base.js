@@ -173,7 +173,7 @@ RS.support = async () => {
     <div class="sp-foot">${human()}</div></div>`);
   m.classList.add("sp-modal");
   const log = RS.$(".sp-log", m), form = RS.$(".sp-form", m), input = form.q;
-  const bubble = (x) => `<div class="sp-msg sp-${x.role}">${RS.esc(x.text).replace(/\n/g, "<br>")}${x.wa ? human(x.wa, "Falar no WhatsApp") : ""}</div>`;
+  const bubble = (x) => `<div class="sp-msg sp-${x.role}">${RS.esc(x.text).replace(/\n/g, "<br>")}${x.wa ? human(x.wa.replace(/wa\.me\/\d+/, `wa.me/${whatsapp}`), "Falar no WhatsApp") : ""}</div>`;
   const draw = () => {
     log.innerHTML = bubble({ role: "bot", text: `Oi! Sou o atendente virtual da Real Sports. Posso ver seus depósitos, saques, bilhetes e bônus. Como posso ajudar?` }) + hist.map(bubble).join("");
     log.scrollTop = log.scrollHeight;
