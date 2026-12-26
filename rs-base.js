@@ -155,7 +155,7 @@ RS.ICONS = {
 RS.icon = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${RS.ICONS[n] || ""}</svg>`;
 
 // Contato do suporte (whatsapp só números com DDI). O robô (Edge Function support-bot) atende quem está logado.
-RS.SUPPORT = { whatsapp: "5589999360161", email: "" };
+RS.SUPPORT = { whatsapp: "5561982701338", email: "" };
 RS.support = async () => {
   const { whatsapp, email } = RS.SUPPORT, wa = `https://wa.me/${whatsapp}`;
   const human = (href = wa, t = "Falar com atendente no WhatsApp") => `<a class="btn btn-green w-full sp-wa" target="_blank" rel="noopener" href="${RS.esc(href)}">${t}</a>`;
@@ -173,7 +173,7 @@ RS.support = async () => {
     <div class="sp-foot">${human()}</div></div>`);
   m.classList.add("sp-modal");
   const log = RS.$(".sp-log", m), form = RS.$(".sp-form", m), input = form.q;
-  const bubble = (x) => `<div class="sp-msg sp-${x.role}">${RS.esc(x.text).replace(/\n/g, "<br>")}${x.wa ? human(x.wa, "Falar no WhatsApp") : ""}</div>`;
+  const bubble = (x) => `<div class="sp-msg sp-${x.role}">${RS.esc(x.text).replace(/\n/g, "<br>")}${x.wa ? human(x.wa.replace(/wa\.me\/\d+/, `wa.me/${whatsapp}`), "Falar no WhatsApp") : ""}</div>`;
   const draw = () => {
     log.innerHTML = bubble({ role: "bot", text: `Oi! Sou o atendente virtual da Real Sports. Posso ver seus depósitos, saques, bilhetes e bônus. Como posso ajudar?` }) + hist.map(bubble).join("");
     log.scrollTop = log.scrollHeight;
