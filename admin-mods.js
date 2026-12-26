@@ -824,25 +824,41 @@
 
 
   // ---------- WHATSAPP: clientes que cadastraram o celular ----------
+  const WA_MSG = "Oi, {nome}! Aqui é a Real Sports.\n\nVocê ganhou uma *freebet de R$ 5*, válida até 02/01. Ela já está na sua conta, em Minha conta › Bônus ou direto no bilhete (odd mínima 1,50; o lucro vai para o saldo, sem rollover).\n\nEntre também no nosso grupo de clientes: https://chat.whatsapp.com/EpIhV1NKw41CR7v10oVyk1\n\nrealsports.online";
   async function whatsapp() {
     const { table, head } = A();
     const fone = (p) => `(${p.slice(2, 4)}) ${p.slice(4, 9)}-${p.slice(9)}`;
     main().innerHTML = head("WhatsApp", `<button class="btn btn-outline" id="wa-copy">Copiar números</button>`) + `
       <div class="filters panel">
         <input class="input" id="wa-q" placeholder="Nome, e-mail ou número" style="min-width:220px">
-        <select class="input" id="wa-f"><option value="">Todos</option><option value="dep">Já depositaram</option><option value="nodep">Nunca depositaram</option><option value="idle">Sem apostar há 7 dias</option></select>
-      </div><div id="wa-list"><p class="muted">Carregando…</p></div>`;
+        <select class="input" id="wa-f"><option value="">Todos</option><option value="pend">Ainda não receberam a mensagem</option><option value="dep">Já depositaram</option><option value="nodep">Nunca depositaram</option><option value="idle">Sem apostar há 7 dias</option></select>
+      </div>
+      <div class="panel" style="margin-bottom:10px"><label class="small muted">Mensagem pronta ({nome} vira o primeiro nome do cliente). O botão Enviar abre a conversa no seu WhatsApp com o texto; mande no máximo uns 30 por hora para o número não ser bloqueado.</label>
+        <textarea class="input" id="wa-msg" rows="6" style="width:100%;margin-top:6px"></textarea></div>
+      <div id="wa-list"><p class="muted">Carregando…</p></div>`;
+    const msgKey = "rs-wa-msg";
+    RS.$("#wa-msg").value = localStorage.getItem(msgKey) || WA_MSG;
+    RS.$("#wa-msg").oninput = (e) => localStorage.setItem(msgKey, e.target.value);
     const all = await RS.rpc("admin_whatsapp_users").catch((e) => { RS.toast(e.message, "error"); return []; });
     let shown = all;
     const draw = () => {
       const q = RS.$("#wa-q").value.trim().toLowerCase(), qd = q.replace(/\D/g, ""), f = RS.$("#wa-f").value, week = Date.now() - 7 * 864e5;
       shown = all.filter((u) => (!q || (u.full_name || "").toLowerCase().includes(q) || (u.email || "").toLowerCase().includes(q) || (qd && u.phone.includes(qd)))
-        && (!f || (f === "dep" ? u.deposits > 0 : f === "nodep" ? !(u.deposits > 0) : !u.last_bet || new Date(u.last_bet) < week)));
+        && (!f || (f === "pend" ? !u.contacted_at && !u.no_wa : f === "dep" ? u.deposits > 0 : f === "nodep" ? !(u.deposits > 0) : !u.last_bet || new Date(u.last_bet) < week)));
       RS.$("#wa-list").innerHTML = `<p class="muted small" style="margin-bottom:6px">${shown.length} de ${all.length} cliente(s) com WhatsApp</p>` + table(
-        ["Cliente", "WhatsApp", "Depósitos", "Último depósito", "Última aposta", "Saldo"], shown.map((u) => [
+        ["Cliente", "WhatsApp", "Mensagem", "Depósitos", "Último depósito", "Última aposta", "Saldo"], shown.map((u) => [
           `<a href="#" data-open-user="${u.id}" style="color:var(--primary)"><b>${esc(u.full_name || u.email)}</b></a><br><small>${esc(u.email)}</small>${u.blocked ? ' <span class="badge b-lost">bloqueado</span>' : ""}`,
           `<a href="https://wa.me/${u.phone}" target="_blank" rel="noopener" style="color:var(--primary)">${fone(u.phone)}</a>`,
-          M(u.deposits), u.last_deposit ? RS.date(u.last_deposit) : "-", u.last_bet ? RS.date(u.last_bet) : "-", M(u.balance)]), "Nenhum cliente com WhatsApp.");
+          u.no_wa ? '<span class="badge b-lost">sem WhatsApp</span>' : `<button class="btn btn-sm ${u.contacted_at ? "btn-outline" : "btn-primary"}" data-wa-send="${u.id}">${u.contacted_at ? "Enviar de novo" : "Enviar"}</button>${u.contacted_at ? `<br><small class="muted">enviado ${RS.date(u.contacted_at)}</small>` : ""}`,
+          M(u.deposits), u.last_deposit ? RS.date(u.last_deposit) : "-", u.last_bet ? RS.date(u.last_bet) : "-", M(u.balance) + (u.freebet > 0 ? `<br><small class="muted">freebet ${M(u.freebet)}</small>` : "")]), "Nenhum cliente com WhatsApp.");
+    };
+    RS.$("#wa-list").onclick = (e) => {
+      const b = e.target.closest("[data-wa-send]");
+      if (!b) return;
+      const u = all.find((x) => x.id === b.dataset.waSend);
+      const nome = (u.full_name || "").trim().split(/\s+/)[0].toLowerCase().replace(/^./, (c) => c.toUpperCase()) || "tudo bem";
+      window.open(`https://wa.me/${u.phone}?text=${encodeURIComponent(RS.$("#wa-msg").value.replaceAll("{nome}", nome))}`, "_blank", "noopener");
+      RS.rpc("admin_whatsapp_mark", { p_user: u.id }).then(() => { u.contacted_at = new Date().toISOString(); draw(); }, (err) => RS.toast(err.message, "error"));
     };
     let t;
     RS.$("#wa-q").oninput = () => { clearTimeout(t); t = setTimeout(draw, 250); };
