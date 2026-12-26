@@ -81,7 +81,7 @@
     const d = await RS.rpc("admin_user_profile", { p_user: id });
     const p = d.profile, t = d.totals, l = d.limits || {};
     main().innerHTML = head(`${esc(p.full_name || p.email)}`, `<button class="btn btn-outline" data-back>← Voltar</button>`) + `
-      <div class="panel"><p><b>${esc(p.email)}</b> · ID <code>${p.id}</code></p>
+      <div class="panel"><p><b>${esc(p.email)}</b> · ID <code>${p.id}</code>${p.phone ? ` · <a href="https://wa.me/${p.phone}" target="_blank" rel="noopener" style="color:var(--primary)">WhatsApp (${p.phone.slice(2, 4)}) ${p.phone.slice(4, 9)}-${p.phone.slice(9)}</a>` : ""}</p>
         <p style="margin-top:6px">${p.blocked ? '<span class="badge b-lost">bloqueado</span> ' : '<span class="badge b-won">ativo</span> '}
           <span class="badge ${p.risk_level === "alto" ? "sev-critica" : p.risk_level === "medio" ? "sev-alta" : ""}">risco ${RISK[p.risk_level]}</span>
           ${l.self_excluded_until && new Date(l.self_excluded_until) > new Date() ? `<span class="badge b-pending">em pausa até ${RS.date(l.self_excluded_until)}</span>` : ""}

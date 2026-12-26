@@ -14,21 +14,25 @@
   // contas criadas antes do CPF obrigatório: completa CPF e nome antes de continuar
   function askIdentity(p) {
     if (document.getElementById("id-form")) return;
-    const m = RS.modal(`<h3>Complete seu cadastro</h3><p class="muted small">Para continuar, informe seu nome completo e CPF. O CPF precisa ser o mesmo da conta bancária do saque e só o suporte corrige depois.</p>
+    const m = RS.modal(`<h3>Complete seu cadastro</h3><p class="muted small">Para continuar, complete seus dados.${p.cpf ? "" : " O CPF precisa ser o mesmo da conta bancária do saque e só o suporte corrige depois."}</p>
       <form id="id-form">
         ${p.full_name ? "" : `<label>Nome completo<input name="n" class="input" maxlength="120" autocomplete="name" required></label>`}
         ${p.cpf ? "" : `<label>CPF<input name="c" class="input" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" required></label>`}
+        ${p.phone ? "" : `<label>Celular com WhatsApp<input name="ph" class="input" type="tel" inputmode="numeric" maxlength="15" placeholder="(00) 00000-0000" autocomplete="tel-national" required></label>`}
         <button class="btn btn-green w-full" style="margin-top:12px">Salvar</button></form>`);
     m.querySelector(".rs-modal-x").remove();
     m.addEventListener("click", (e) => { if (e.target === m) e.stopImmediatePropagation(); }, true);
     const f = RS.$("#id-form", m);
     if (f.c) f.c.oninput = () => (f.c.value = RS.cpfMask(f.c.value));
+    if (f.ph) f.ph.oninput = () => (f.ph.value = RS.phoneMask(f.ph.value));
     f.onsubmit = async (e) => {
       e.preventDefault();
       if (f.c && !RS.cpf(f.c.value)) { RS.toast("CPF inválido", "error"); return; }
       if (f.n && !/\S+\s+\S+/.test(f.n.value.trim())) { RS.toast("Informe seu nome completo", "error"); return; }
+      if (f.ph && !RS.phone(f.ph.value)) { RS.toast("Celular inválido. Use DDD + número, ex.: (64) 99999-9999", "error"); return; }
       try {
-        await RS.rpc("set_my_identity", { p_cpf: f.c ? f.c.value : null, p_name: f.n ? f.n.value : null });
+        if (f.c || f.n) await RS.rpc("set_my_identity", { p_cpf: f.c ? f.c.value : null, p_name: f.n ? f.n.value : null });
+        if (f.ph) await RS.rpc("set_my_phone", { p_phone: f.ph.value });
         m.remove(); RS.toast("Cadastro completo.", "ok");
       } catch (err) { RS.toast(RS.err(err), "error"); }
     };
@@ -68,7 +72,7 @@
     drawerAcct();
     if (!me) return;
     if (me.blocked) RS.toast("Sua conta está bloqueada. Fale com o suporte.", "error");
-    if ((!me.cpf || !me.full_name) && page !== "admin.html") askIdentity(me);
+    if ((!me.cpf || !me.full_name || !me.phone) && page !== "admin.html") askIdentity(me);
     // a cada "Perguntar de novo" no admin a rodada sobe e a janela abre mais uma vez
     if (page === "index.html" && !me.blocked && !fbTimer)
       fbTimer = setTimeout(async () => {

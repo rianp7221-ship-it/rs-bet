@@ -13,7 +13,7 @@
   function setMode(m) {
     mode = m;
     RS.$$(".auth-switch button").forEach((b) => b.classList.toggle("active", b.dataset.mode === m));
-    ["#row-fullname", "#row-cpf"].forEach((r) => RS.$(r).classList.toggle("hidden", m !== "signup"));
+    ["#row-fullname", "#row-cpf", "#row-phone"].forEach((r) => RS.$(r).classList.toggle("hidden", m !== "signup"));
     ageRow.classList.toggle("hidden", m !== "signup");
     RS.$("#row-password").classList.toggle("hidden", m === "reset");
     title.textContent = { login: "Entrar na sua conta", signup: "Criar conta", reset: "Recuperar senha" }[m];
@@ -26,6 +26,7 @@
     RS.$("#forgot").addEventListener("click", (e) => { e.preventDefault(); setMode("reset"); });
 
   form.cpf.addEventListener("input", () => (form.cpf.value = RS.cpfMask(form.cpf.value)));
+  form.phone.addEventListener("input", () => (form.phone.value = RS.phoneMask(form.phone.value)));
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -44,10 +45,12 @@
         if (!/\S+\s+\S+/.test(fullName)) throw new Error("Informe seu nome completo");
         const cpf = RS.cpf(form.cpf.value);
         if (!cpf) throw new Error("CPF inválido");
+        const phone = RS.phone(form.phone.value);
+        if (!phone) throw new Error("Celular inválido. Use DDD + número, ex.: (64) 99999-9999");
         if (!(await RS.rpc("cpf_available", { p_cpf: cpf }))) throw new Error("Este CPF já tem conta. Faça login.");
         const { data, error } = await sb.auth.signUp({
           email, password,
-          options: { data: { full_name: fullName, cpf, username: fullName.split(" ")[0], ref: localStorage.getItem("rs-ref") || undefined, aff: localStorage.getItem("rs-aff") || undefined }, emailRedirectTo: location.origin + "/index.html" },
+          options: { data: { full_name: fullName, cpf, phone, username: fullName.split(" ")[0], ref: localStorage.getItem("rs-ref") || undefined, aff: localStorage.getItem("rs-aff") || undefined }, emailRedirectTo: location.origin + "/index.html" },
         });
         if (error) throw error;
         if (data.session) location.href = "index.html";
