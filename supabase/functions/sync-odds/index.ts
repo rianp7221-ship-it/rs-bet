@@ -125,8 +125,8 @@ async function manual365(sb: any, errors: string[]): Promise<number> {
 
 // liquida o jogo encerrado; false = ainda esperando as estatísticas
 // deno-lint-ignore no-explicit-any
-// liga só oferece escanteios/cartões/chutes se alguma fonte tem o dado dela (365Scores nos últimos jogos do campeonato,
-// ou 90% dos jogos liquidados aqui nos últimos 30 dias); a trigger a0_stat_markets tira os mercados das ligas sem (tabela league_stats)
+// liga só oferece escanteios/cartões/chutes se 90% dos jogos liquidados aqui nos últimos 30 dias tiveram o dado
+// (liga com menos de 5 jogos: amostra da 365Scores); a trigger a0_stat_markets tira os mercados das ligas sem (tabela league_stats)
 const COVER_TTL_MS = 12 * 3600_000, COVER_MAX = 8;
 async function refreshCoverage(sb: Admin, cand: Map<string, MatchRef[]>): Promise<void> {
   if (!cand.size) return;
@@ -144,9 +144,11 @@ async function refreshCoverage(sb: Admin, cand: Map<string, MatchRef[]>): Promis
     // o 365Scores lista os jogos já encerrados de forma mais completa que os próximos: tenta primeiro os liquidados
     let c = null;
     for (const m of [...h.slice(-3), ...cand.get(league)!]) if ((c = await coverage365(m).catch(() => null))) break;
-    const ok = (k: keyof H) => h.length >= 5 && h.filter((x) => x[k] != null).length >= 0.9 * h.length;
-    return { league, corners: !!c?.corners || ok("corners_home"), cards: !!c?.cards || ok("cards_home"),
-      shots: !!c?.shots || (ok("shots_home") && ok("sot_home")), checked_at: at };
+    // com 5+ jogos liquidados o histórico decide (90% com o número); a amostra da 365 só vale para liga nova
+    const ok = (k: keyof H) => h.filter((x) => x[k] != null).length >= 0.9 * h.length;
+    const has = (k: "corners" | "cards" | "shots", ...ks: (keyof H)[]) => h.length >= 5 ? ks.every(ok) : !!c?.[k];
+    return { league, corners: has("corners", "corners_home"), cards: has("cards", "cards_home"),
+      shots: has("shots", "shots_home", "sot_home"), checked_at: at };
   }));
   await sb.from("league_stats").upsert(rows);
 }
