@@ -60,6 +60,7 @@
   const MODS = [
     { id: "dash", t: "Visão geral", ic: "grid", p: "kpi.view", run: dash },
     { id: "users", t: "Usuários", ic: "user", p: "users.view", run: (id) => window.RSmods.users(id) },
+    { id: "whatsapp", t: "WhatsApp", ic: "msg", p: "users.view", run: () => window.RSmods.whatsapp() },
     { id: "finance", t: "Financeiro", ic: "card", p: "finance.view", run: () => window.RSmods.finance() },
     { id: "risk", t: "Risco e KYC", ic: "id", p: "kyc.view", run: () => window.RSmods.risk() },
     { id: "casino", t: "Cassino", ic: "dice", p: "casino.view", run: () => window.RSmods.casino() },
