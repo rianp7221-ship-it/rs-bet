@@ -155,7 +155,7 @@ RS.ICONS = {
 RS.icon = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${RS.ICONS[n] || ""}</svg>`;
 
 // Contato do suporte (whatsapp só números com DDI). O robô (Edge Function support-bot) atende quem está logado.
-RS.SUPPORT = { whatsapp: "5589999360161", email: "" };
+RS.SUPPORT = { whatsapp: "5561982701338", email: "" };
 RS.support = async () => {
   const { whatsapp, email } = RS.SUPPORT, wa = `https://wa.me/${whatsapp}`;
   const human = (href = wa, t = "Falar com atendente no WhatsApp") => `<a class="btn btn-green w-full sp-wa" target="_blank" rel="noopener" href="${RS.esc(href)}">${t}</a>`;
