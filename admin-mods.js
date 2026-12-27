@@ -824,7 +824,7 @@
 
 
   // ---------- WHATSAPP: clientes que cadastraram o celular ----------
-  const WA_MSG = "Oi, {nome}! Aqui é a Real Sports.\n\nVocê ganhou uma *freebet de R$ 5*, válida até 02/01. Ela já está na sua conta, em Minha conta › Bônus ou direto no bilhete (odd mínima 1,50; o lucro vai para o saldo, sem rollover).\n\nEntre também no nosso grupo de clientes: https://chat.whatsapp.com/EpIhV1NKw41CR7v10oVyk1\n\nrealsports.online";
+  const WA_MSG = "Oi, {nome}! Aqui é a Real Sports.\n\nVocê ganhou uma *freebet de R$ 5*, válida por 7 dias. Ela já está na sua conta, em Minha conta › Bônus ou direto no bilhete (odd mínima 1,50; o lucro vai para o saldo, sem rollover).\n\nEntre também no nosso grupo de clientes: https://chat.whatsapp.com/EpIhV1NKw41CR7v10oVyk1\n\nrealsports.online";
   async function whatsapp() {
     const { table, head } = A();
     const fone = (p) => `(${p.slice(2, 4)}) ${p.slice(4, 9)}-${p.slice(9)}`;
@@ -833,7 +833,7 @@
         <input class="input" id="wa-q" placeholder="Nome, e-mail ou número" style="min-width:220px">
         <select class="input" id="wa-f"><option value="">Todos</option><option value="pend">Ainda não receberam a mensagem</option><option value="dep">Já depositaram</option><option value="nodep">Nunca depositaram</option><option value="idle">Sem apostar há 7 dias</option></select>
       </div>
-      <div class="panel" style="margin-bottom:10px"><label class="small muted">Mensagem pronta ({nome} vira o primeiro nome do cliente). O botão Enviar abre a conversa no seu WhatsApp com o texto; mande no máximo uns 30 por hora para o número não ser bloqueado.</label>
+      <div class="panel" style="margin-bottom:10px"><label class="small muted">Mensagem pronta ({nome} vira o primeiro nome do cliente). O botão Enviar abre a conversa no seu WhatsApp com o texto e libera a freebet de R$ 5 (uma vez por cliente); mande no máximo uns 30 por hora para o número não ser bloqueado.</label>
         <textarea class="input" id="wa-msg" rows="6" style="width:100%;margin-top:6px"></textarea></div>
       <div id="wa-list"><p class="muted">Carregando…</p></div>`;
     const msgKey = "rs-wa-msg";
@@ -858,7 +858,11 @@
       const u = all.find((x) => x.id === b.dataset.waSend);
       const nome = (u.full_name || "").trim().split(/\s+/)[0].toLowerCase().replace(/^./, (c) => c.toUpperCase()) || "tudo bem";
       window.open(`https://wa.me/${u.phone}?text=${encodeURIComponent(RS.$("#wa-msg").value.replaceAll("{nome}", nome))}`, "_blank", "noopener");
-      RS.rpc("admin_whatsapp_mark", { p_user: u.id }).then(() => { u.contacted_at = new Date().toISOString(); draw(); }, (err) => RS.toast(err.message, "error"));
+      RS.rpc("admin_whatsapp_mark", { p_user: u.id }).then((r) => {
+        u.contacted_at = new Date().toISOString();
+        if (r?.granted) { u.freebet = (Number(u.freebet) || 0) + 5; RS.toast(`Freebet de R$ 5 liberada para ${nome}`, "ok"); }
+        draw();
+      }, (err) => RS.toast(err.message, "error"));
     };
     let t;
     RS.$("#wa-q").oninput = () => { clearTimeout(t); t = setTimeout(draw, 250); };
