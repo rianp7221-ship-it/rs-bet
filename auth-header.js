@@ -70,6 +70,7 @@
     };
     RS.$("#hdr-search").onclick = search;
     drawerAcct();
+    if (page === "index.html") setTimeout(groupInvite, 1500);
     if (!me) return;
     if (me.blocked) RS.toast("Sua conta está bloqueada. Fale com o suporte.", "error");
     if ((!me.cpf || !me.full_name || !me.phone) && page !== "admin.html") askIdentity(me);
@@ -142,6 +143,16 @@
     const { count } = await sb.from("notifications").select("id", { count: "exact", head: true }).eq("user_id", me.id).is("read_at", null);
     const d = RS.$("#bell-dot");
     if (d) d.hidden = !count;
+  }
+  // grupo de clientes no WhatsApp: abre ao entrar no site, uma vez por dia, até o cliente tocar em Entrar no grupo
+  function groupInvite() {
+    const key = RS.GROUP_URL.split("/").pop();
+    if (localStorage.getItem("rs-grupo") === key || +localStorage.getItem("rs-grupo-x") > Date.now() - 864e5 || document.querySelector(".rs-modal")) return;
+    const m = RS.modal(`<div class="grp-pop"><span class="grp-ic">${RS.icon("msg")}</span><h3>Novo grupo de clientes</h3>
+      <p>Nosso grupo no WhatsApp mudou. Entre no novo para receber os bilhetes do dia, novidades e avisos da Real Sports.</p>
+      <a class="btn btn-green w-full grp-go" href="${RS.GROUP_URL}" target="_blank" rel="noopener">Entrar no grupo</a></div>`);
+    m.addEventListener("click", (e) => { if (e.target === m || e.target.classList.contains("rs-modal-x")) localStorage.setItem("rs-grupo-x", Date.now()); }, true);
+    RS.$(".grp-go", m).onclick = () => { localStorage.setItem("rs-grupo", key); m.remove(); };
   }
   // avisos marcados "na tela" no admin: abrem sozinhos, um por vez, até o cliente tocar em Entendi
   async function popups() {
@@ -292,7 +303,7 @@
       <div class="acct-bal2"><div><small>Saldo total</small><b id="pop-balance">${RS.money(me.balance)}</b></div><button class="icon-btn" data-a="refresh" aria-label="Atualizar saldo">${RS.icon("refresh")}</button></div>
       <div class="acct-grid"><button class="btn btn-outline" data-a="withdraw">Sacar</button><button class="btn btn-green" data-a="deposit">Depositar</button></div>
       <nav class="acct-menu">${item("overview", "grid", "Minha conta")}${item("tx", "card", "Transações")}${item("bets", "receipt", "Minhas apostas")}${item("bonus", "gift", "Bônus")}
-        ${item("wheel", "star", "Roda da Sorte")}<a class="acct-group" href="https://chat.whatsapp.com/EpIhV1NKw41CR7v10oVyk1" target="_blank" rel="noopener">${RS.icon("msg")}<span>Grupo de clientes no WhatsApp</span><i>›</i></a>${item("refer", "share", "Indique e ganhe")}${item("data", "user", "Dados pessoais")}${item("security", "key", "Login & Segurança")}
+        ${item("wheel", "star", "Roda da Sorte")}<a class="acct-group" href="${RS.GROUP_URL}" target="_blank" rel="noopener">${RS.icon("msg")}<span>Grupo de clientes no WhatsApp</span><i>›</i></a>${item("refer", "share", "Indique e ganhe")}${item("data", "user", "Dados pessoais")}${item("security", "key", "Login & Segurança")}
         ${item("limits", "lock", "Jogo responsável")}${item("support", "headset", "Suporte")}${item("feedback", "msg", "Enviar sugestão")}</nav>
       ${me.is_admin || me.staff_role ? `<a class="btn btn-primary" href="admin.html" style="margin:8px 0">Painel Admin</a>` : ""}
       <button class="acct-out" data-a="logout">${RS.icon("logout")} Sair</button>`;

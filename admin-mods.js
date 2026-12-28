@@ -824,7 +824,7 @@
 
 
   // ---------- WHATSAPP: clientes que cadastraram o celular ----------
-  const WA_MSG = "Oi, {nome}! Aqui é a Real Sports.\n\nVocê ganhou uma *freebet de R$ 5*, válida por 7 dias. Ela já está na sua conta, em Minha conta › Bônus ou direto no bilhete (odd mínima 1,50; o lucro vai para o saldo, sem rollover).\n\nEntre também no nosso grupo de clientes: https://chat.whatsapp.com/EpIhV1NKw41CR7v10oVyk1\n\nrealsports.online";
+  const WA_MSG = "Oi, {nome}! Aqui é a Real Sports.\n\nVocê ganhou uma *freebet de R$ 5*, válida por 7 dias. Ela já está na sua conta, em Minha conta › Bônus ou direto no bilhete (odd mínima 1,50; o lucro vai para o saldo, sem rollover).\n\nEntre também no nosso grupo de clientes: https://chat.whatsapp.com/FFYhCKoOJAvCrsWQIyOcnf\n\nrealsports.online";
   async function whatsapp() {
     const { table, head } = A();
     const fone = (p) => `(${p.slice(2, 4)}) ${p.slice(4, 9)}-${p.slice(9)}`;
@@ -837,7 +837,7 @@
         <textarea class="input" id="wa-msg" rows="6" style="width:100%;margin-top:6px"></textarea></div>
       <div id="wa-list"><p class="muted">Carregando…</p></div>`;
     const msgKey = "rs-wa-msg";
-    RS.$("#wa-msg").value = localStorage.getItem(msgKey) || WA_MSG;
+    RS.$("#wa-msg").value = (localStorage.getItem(msgKey) || WA_MSG).replace(/https:\/\/chat\.whatsapp\.com\/\w+/g, RS.GROUP_URL);
     RS.$("#wa-msg").oninput = (e) => localStorage.setItem(msgKey, e.target.value);
     const all = await RS.rpc("admin_whatsapp_users").catch((e) => { RS.toast(e.message, "error"); return []; });
     let shown = all;

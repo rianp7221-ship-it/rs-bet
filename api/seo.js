@@ -137,14 +137,14 @@ ${noindex ? '<meta name="robots" content="noindex">' : ""}<meta name="theme-colo
 <meta property="og:url" content="${esc(canon)}"><meta property="og:site_name" content="Real Sports"><meta property="og:image" content="${esc(new URL("/icons/apple-touch-icon.png", canon).href)}">
 <link rel="icon" type="image/png" href="/icons/favicon.png"><style>${CSS}</style><script>try{if(localStorage.rs_theme!=="classico"){document.documentElement.className="v";document.querySelector('meta[name="theme-color"]').content="#126e51"}}catch(e){}</script>
 ${ld ? `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>` : ""}</head>
-<body><header><a href="/">REAL SPORTS</a><a class="bk" href="/">‹ Voltar ao site</a></header><a class="grp" href="https://chat.whatsapp.com/EpIhV1NKw41CR7v10oVyk1" target="_blank" rel="noopener"><b>Entre no grupo VIP de clientes no WhatsApp</b><span>Entrar ›</span></a><main>${body}</main>
+<body><header><a href="/">REAL SPORTS</a><a class="bk" href="/">‹ Voltar ao site</a></header><a class="grp" href="https://chat.whatsapp.com/FFYhCKoOJAvCrsWQIyOcnf" target="_blank" rel="noopener"><b>Entre no grupo VIP de clientes no WhatsApp</b><span>Entrar ›</span></a><main>${body}</main>
 <a id="slipbar" href="/#sports" hidden><span id="sb-t"></span><span>Apostar ›</span></a>
 <script>(function(){var K="rs-slip",g=function(){try{return (sessionStorage.getItem(K)||"").split(",").filter(Boolean)}catch(e){return []}},id=function(c){return c.match(/^[0-9]+/)[0]};
 function paint(){var s=g(),b=document.getElementById("slipbar");document.querySelectorAll(".odds a[data-s]").forEach(function(a){a.classList.toggle("on",s.indexOf(a.dataset.s)>=0)});
 b.hidden=!s.length;document.body.classList.toggle("has-slip",!!s.length);b.href="/?b="+encodeURIComponent(s.join(","))+"#sports";document.getElementById("sb-t").textContent="Bilhete: "+s.length+(s.length>1?" jogos":" jogo")}
 document.addEventListener("click",function(e){var a=e.target.closest(".odds a[data-s]");if(!a)return;e.preventDefault();var c=a.dataset.s,s=g(),on=s.indexOf(c)>=0;
 s=s.filter(function(x){return id(x)!==id(c)});if(!on)s.push(c);try{sessionStorage.setItem(K,s.join(","))}catch(e){location.href=a.href;return}paint()});paint()})();</script>
-<footer><p><a href="/jogos">Todos os jogos</a> · <a href="/palpites">Palpites de hoje</a> · <a href="https://chat.whatsapp.com/EpIhV1NKw41CR7v10oVyk1" target="_blank" rel="noopener">Grupo no WhatsApp</a> · <a href="/login.html">Cadastre-se</a></p><p><b>+18</b> Jogue com responsabilidade. Apostas envolvem risco de perda financeira. Proibido para menores de 18 anos.</p></footer></body></html>`;
+<footer><p><a href="/jogos">Todos os jogos</a> · <a href="/palpites">Palpites de hoje</a> · <a href="https://chat.whatsapp.com/FFYhCKoOJAvCrsWQIyOcnf" target="_blank" rel="noopener">Grupo no WhatsApp</a> · <a href="/login.html">Cadastre-se</a></p><p><b>+18</b> Jogue com responsabilidade. Apostas envolvem risco de perda financeira. Proibido para menores de 18 anos.</p></footer></body></html>`;
 }
 
 const oddsRow = (m) => `<div class="odds">
