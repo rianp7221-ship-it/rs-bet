@@ -93,6 +93,7 @@ const RS = {
     };
     sync(el, t.content);
   },
+  GROUP_URL: "https://chat.whatsapp.com/FFYhCKoOJAvCrsWQIyOcnf",
   modal(html) {
     const wrap = document.createElement("div");
     wrap.className = "rs-modal";

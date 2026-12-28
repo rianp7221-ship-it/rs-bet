@@ -1607,3 +1607,15 @@ body.on-casino { background: #1b1d24; }
 .pt-tips { --pt-bg: linear-gradient(150deg, #1a8a66, #0d5a42 55%, #04261b); }
 .pt-rank .pt-ic, .pt-tips .pt-ic { border-color: var(--primary); }
 @media (prefers-reduced-motion: reduce) { .pt-trophy, .pt-target { animation: none; } }
+/* convite do grupo de clientes no WhatsApp (abre ao entrar no site) */
+.grp-pop { text-align: center; }
+.grp-pop .grp-ic { display: inline-grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: #25d366; color: #fff; margin: 4px auto 12px; }
+.grp-pop .grp-ic svg { width: 34px; height: 34px; }
+.grp-pop .grp-go { background: #25d366; border-color: #25d366; font-size: 16px; padding: 14px; }
+.grp-bar { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: #25d366; color: #fff !important; text-decoration: none; box-shadow: 0 4px 14px rgba(37,211,102,.35); }
+.grp-bar .grp-ic { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 50%; background: rgba(255,255,255,.22); }
+.grp-bar .grp-ic svg { width: 22px; height: 22px; color: #fff; }
+.grp-bar > span:nth-child(2) { flex: 1; min-width: 0; display: grid; line-height: 1.25; }
+.grp-bar b { font-size: 15px; font-weight: 900; color: #fff; }
+.grp-bar small { font-size: 12px; color: rgba(255,255,255,.9); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.grp-bar .grp-cta { flex: none; background: #fff; color: #128c4a; font-weight: 900; font-size: 13px; text-transform: uppercase; padding: 8px 14px; border-radius: 999px; }
