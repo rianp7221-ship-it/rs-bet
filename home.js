@@ -32,7 +32,7 @@
     (async () => {
       const { data } = await sb.from("banners").select("*").order("sort").order("id");
       const promo = `<a class="pt pt-wheel" href="#" data-wheel><span class="pt-ic">${RS.icon("star")}</span><span class="pt-art pc-wheel-art"></span>
-          <span class="pt-t"><i class="pt-tag pt-tag-gold">Grátis</i><b>Roda da Sorte</b><small id="pc-wheel-sub">Gire grátis todo dia</small></span></a>
+          <span class="pt-t"><i class="pt-tag pt-tag-gold">Grátis</i><b>Roleta da Sorte</b><small id="pc-wheel-sub">Gire grátis todo dia</small></span></a>
         <a class="pt pt-wide pt-top hidden" href="#" id="pc-top"></a>
         <a class="pt pt-tips" href="/palpites"><span class="pt-ic">${RS.icon("ball")}</span><svg class="pt-svg pt-target" viewBox="0 0 64 64" aria-hidden="true"><circle cx="30" cy="34" r="26" fill="#fff"/><circle cx="30" cy="34" r="21" fill="#e5262b"/><circle cx="30" cy="34" r="15" fill="#fff"/><circle cx="30" cy="34" r="9" fill="#e5262b"/><circle cx="30" cy="34" r="3.5" fill="#ffdf1b"/>
           <path d="M31 33L54 10" stroke="#3b2a1a" stroke-width="3" stroke-linecap="round"/><path d="M54 10l-1-7 4 3 4-1-3 4 3 3-7-2z" fill="#ffdf1b" stroke="#7a5a00" stroke-width="1"/></svg>
@@ -82,19 +82,21 @@
   }
 
   // ---------- Roleta diária e "Mais apostado do dia" (primeiros cartões da fileira de banners) ----------
-  const WG = [["#ff8a1f", "#e64400"], ["#3d7bff", "#1636a8"], ["#2fe08a", "#0b8a48"], ["#b45cff", "#5d17c9"], ["#ff4f9a", "#c4105a"]];
+  const WG = [["#ff3b3b", "#a3000f"], ["#3a3a3a", "#0b0b0b"]];
   const wLabel = (l) => { const m = /R\$\s*\d+/.exec(l), n = /^(\d+)\s+rodadas/i.exec(l);
     return m ? [m[0], "APOSTA GRÁTIS"] : n ? [n[1], "RODADAS GRÁTIS"] : ["✕", "TENTE AMANHÃ"]; };
   const wPt = (a, r) => `${(r * Math.sin((a * Math.PI) / 180)).toFixed(2)},${(-r * Math.cos((a * Math.PI) / 180)).toFixed(2)}`;
+  let wUid = 0;
   function wheelDisc(prizes, labels = true) {
     const N = prizes.length, seg = 360 / N, top = Math.max(...prizes.map((l) => +(/R\$\s*(\d+)/.exec(l)?.[1] || 0)));
     let c = 0;
-    const defs = WG.map((g, i) => `<radialGradient id="wg${i}" cx="0" cy="0" r="96" gradientUnits="userSpaceOnUse"><stop offset=".25" stop-color="${g[0]}"/><stop offset="1" stop-color="${g[1]}"/></radialGradient>`).join("")
-      + `<radialGradient id="wgn" cx="0" cy="0" r="96" gradientUnits="userSpaceOnUse"><stop offset=".25" stop-color="#2a3352"/><stop offset="1" stop-color="#121833"/></radialGradient>
-         <radialGradient id="wgt" cx="0" cy="0" r="96" gradientUnits="userSpaceOnUse"><stop offset=".25" stop-color="#ffe27a"/><stop offset="1" stop-color="#d68a00"/></radialGradient>`;
+    const u = `w${++wUid}`;
+    const defs = WG.map((g, i) => `<radialGradient id="${u}g${i}" cx="0" cy="0" r="96" gradientUnits="userSpaceOnUse"><stop offset=".25" stop-color="${g[0]}"/><stop offset="1" stop-color="${g[1]}"/></radialGradient>`).join("")
+      + `<radialGradient id="${u}gn" cx="0" cy="0" r="96" gradientUnits="userSpaceOnUse"><stop offset=".25" stop-color="#22c06a"/><stop offset="1" stop-color="#06642f"/></radialGradient>
+         <radialGradient id="${u}gt" cx="0" cy="0" r="96" gradientUnits="userSpaceOnUse"><stop offset=".25" stop-color="#ffe27a"/><stop offset="1" stop-color="#d68a00"/></radialGradient>`;
     return `<svg viewBox="-100 -100 200 200" aria-hidden="true"><defs>${defs}</defs>${prizes.map((l, i) => {
       const [big, small] = wLabel(l), none = big === "✕", jack = !none && top >= 10 && big === `R$ ${top}`;
-      const fill = none ? "url(#wgn)" : jack ? "url(#wgt)" : `url(#wg${c++ % WG.length})`;
+      const fill = none ? `url(#${u}gn)` : jack ? `url(#${u}gt)` : `url(#${u}g${c++ % WG.length})`;
       return `<path d="M0,0 L${wPt(i * seg, 92)} A92,92 0 0 1 ${wPt((i + 1) * seg, 92)} Z" fill="${fill}" stroke="#ffd34d" stroke-width="1.2"/>
         ${labels ? `<g transform="rotate(${(i + 0.5) * seg})"><text y="-62" text-anchor="middle" fill="${jack ? "#3b1d00" : "#fff"}" font-weight="900" font-size="${none ? 16 : big.length > 3 ? 13 : 17}" style="paint-order:stroke" stroke="rgba(0,0,0,.25)" stroke-width="${jack ? 0 : 1.5}">${RS.esc(big)}</text>
         <text y="-50" text-anchor="middle" fill="${jack ? "#3b1d00" : "#fff"}" font-size="4.5" font-weight="800">${small}</text>
@@ -102,9 +104,10 @@
     }).join("")}<circle r="92" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="8"/></svg>`;
   }
   function wheelFrame(n = 16) {
-    return `<svg viewBox="-100 -100 200 200" aria-hidden="true"><defs><linearGradient id="wfr" x1="0" y1="-1" x2="0" y2="1">
+    const u = `wfr${++wUid}`;
+    return `<svg viewBox="-100 -100 200 200" aria-hidden="true"><defs><linearGradient id="${u}" x1="0" y1="-1" x2="0" y2="1">
       <stop offset="0" stop-color="#fff2a8"/><stop offset=".45" stop-color="#f5b301"/><stop offset="1" stop-color="#a86500"/></linearGradient></defs>
-      <circle r="96" fill="none" stroke="url(#wfr)" stroke-width="9"/><circle r="100" fill="none" stroke="#7a4a00" stroke-width="1.5"/><circle r="91.5" fill="none" stroke="#7a4a00" stroke-width="1"/>
+      <circle r="96" fill="none" stroke="url(#${u})" stroke-width="9"/><circle r="100" fill="none" stroke="#7a4a00" stroke-width="1.5"/><circle r="91.5" fill="none" stroke="#7a4a00" stroke-width="1"/>
       ${Array.from({ length: n }, (_, i) => { const [x, y] = wPt((i * 360) / n, 96).split(","); return `<circle class="wb ${i % 2 ? "wb2" : ""}" cx="${x}" cy="${y}" r="3.1"/>`; }).join("")}</svg>`;
   }
   const wheelSvg = (prizes, labels = true) => `<span class="wh-mini">${wheelDisc(prizes, labels)}${wheelFrame(12)}</span>`;
@@ -126,7 +129,7 @@
     const btn = { login: "Entrar para girar", spun: "Ver meus bônus", lock: "Depositar agora", spin: "GIRAR AGORA" }[state];
     const kinds = [...new Set(st.prizes.map((l) => wLabel(l)).filter((x) => x[0] !== "✕").map((x) => `${x[0]} ${x[1].toLowerCase()}`))];
     const m = RS.modal(`<div class="wh wh-${state}"><div class="wh-stars"></div>
-      <div class="wh-kick">🎁 Prêmios todos os dias</div><h3>Roda da Sorte</h3>
+      <div class="wh-kick">🎁 Prêmios todos os dias</div><h3>Roleta da Sorte</h3>
       <div class="wh-box"><i class="wh-pin"></i><div class="wh-disc" style="transform:rotate(${st.spun ? at(st.idx) : 0}deg)">${wheelDisc(st.prizes)}</div>
         <div class="wh-frame">${wheelFrame(20)}</div><button class="wh-hub" data-wh="${state}" aria-label="${btn}">${state === "spin" ? "GIRAR" : state === "lock" ? "🔒" : state === "spun" ? "✓" : "▶"}</button></div>
       <p class="wh-msg">${msg}</p>
