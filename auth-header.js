@@ -303,7 +303,7 @@
       <div class="acct-bal2"><div><small>Saldo total</small><b id="pop-balance">${RS.money(me.balance)}</b></div><button class="icon-btn" data-a="refresh" aria-label="Atualizar saldo">${RS.icon("refresh")}</button></div>
       <div class="acct-grid"><button class="btn btn-outline" data-a="withdraw">Sacar</button><button class="btn btn-green" data-a="deposit">Depositar</button></div>
       <nav class="acct-menu">${item("overview", "grid", "Minha conta")}${item("tx", "card", "Transações")}${item("bets", "receipt", "Minhas apostas")}${item("bonus", "gift", "Bônus")}
-        ${item("wheel", "star", "Roda da Sorte")}<a class="acct-group" href="${RS.GROUP_URL}" target="_blank" rel="noopener">${RS.icon("msg")}<span>Grupo de clientes no WhatsApp</span><i>›</i></a>${item("refer", "share", "Indique e ganhe")}${item("data", "user", "Dados pessoais")}${item("security", "key", "Login & Segurança")}
+        ${item("wheel", "star", "Roleta da Sorte")}<a class="acct-group" href="${RS.GROUP_URL}" target="_blank" rel="noopener">${RS.icon("msg")}<span>Grupo de clientes no WhatsApp</span><i>›</i></a>${item("refer", "share", "Indique e ganhe")}${item("data", "user", "Dados pessoais")}${item("security", "key", "Login & Segurança")}
         ${item("limits", "lock", "Jogo responsável")}${item("support", "headset", "Suporte")}${item("feedback", "msg", "Enviar sugestão")}</nav>
       ${me.is_admin || me.staff_role ? `<a class="btn btn-primary" href="admin.html" style="margin:8px 0">Painel Admin</a>` : ""}
       <button class="acct-out" data-a="logout">${RS.icon("logout")} Sair</button>`;
@@ -386,7 +386,7 @@
             <div class="ap-hero-row"><div><small>Disponível para apostar</small><b>${RS.money(p.balance)}</b></div><div><small>Disponível para saque</small><b>${RS.money(p.balance)}</b></div></div>
             <div class="ap-btns"><button class="btn ap-wd" data-ap="withdraw">Sacar</button><button class="btn btn-green" data-ap="deposit">Depositar</button></div></div>
           <div class="ap-quick">${q("tx", "card", "Transações")}${q("bonus", "gift", "Bônus")}${q("bets", "receipt", "Minhas apostas")}${q("kyc", "id", "Verificação")}</div>
-          <button class="bz-wheel" data-ap="wheel"><span class="bz-wi">🎡</span><span><b>Roda da Sorte</b><small>Gire todo dia e ganhe apostas e rodadas grátis</small></span><i>Girar</i></button>
+          <button class="bz-wheel" data-ap="wheel"><span class="bz-wi">🎡</span><span><b>Roleta da Sorte</b><small>Gire todo dia e ganhe apostas e rodadas grátis</small></span><i>Girar</i></button>
           <h3 class="ap-sub">Últimos depósitos</h3>
           <div class="ap-card ap-list">${deps?.length ? deps.map(txRow).join("") : `<p class="muted">Nenhum depósito ainda.</p>`}</div>`;
       }
@@ -491,7 +491,7 @@
             <div class="bz-foot">${o.exp ? `<span class="bz-exp">${RS.icon("clock")} Expira em ${o.exp}</span>` : `<span class="bz-st">${o.st || ""}</span>`}${o.btns || ""}</div>
             <details class="bz-terms"><summary>Termos e condições</summary><p>${o.terms}</p></details></div></div>`;
         const rwCard = (r) => {
-          const on = live(r), src = r.source?.startsWith("roleta") ? "Roda da Sorte" : "Promoção";
+          const on = live(r), src = r.source?.startsWith("roleta") ? "Roleta da Sorte" : "Promoção";
           if (r.kind === "freebet") return card({ ic: "gift", cls: "bz-fb", title: `Aposta grátis ${RS.money(r.amount)}`, sub: `${src} · odd mínima ${(+r.min_odd).toFixed(2)}`,
             exp: on && left(r.expires_at), st: on ? "" : ST[r.status], btns: on ? `<button class="btn btn-green sm" data-fbuse="${r.id}">Usar agora</button>` : "",
             terms: `Vale para um bilhete simples ou múltiplo com jogos que ainda não começaram e odd total mínima de ${(+r.min_odd).toFixed(2)}. O valor da aposta grátis não volta: se o bilhete ganhar, você recebe só o lucro, direto no saldo e sem rollover. Não tem cashout. Uso único, válida até ${RS.date(r.expires_at)}.` });
@@ -513,7 +513,7 @@
           .sort((a, b) => (a.created_at < b.created_at ? 1 : -1)).map((x) => (x.kind === "freebet" || x.kind === "freespins" ? rwCard(x) : bnCard(x)));
         const list = (id, arr, empty, on) => `<div class="bz-list${on ? "" : " hidden"}" data-bzl="${id}">${arr.length ? arr.join("") : `<p class="muted center small bz-empty">${empty}</p>`}</div>`;
         const whTxt = !wh?.on ? "" : wh.spun ? `Você já girou hoje: ${RS.esc(wh.label)}` : wh.dep ? "Seu giro de hoje está liberado!" : "Faça seu primeiro depósito e gire grátis todo dia";
-        body.innerHTML = `${wh?.on ? `<button class="bz-wheel" data-bzw><span class="bz-wi">🎡</span><span><b>Roda da Sorte</b><small>${whTxt}</small></span><i>${wh.spun ? "Ver" : "Girar"}</i></button>` : ""}
+        body.innerHTML = `${wh?.on ? `<button class="bz-wheel" data-bzw><span class="bz-wi">🎡</span><span><b>Roleta da Sorte</b><small>${whTxt}</small></span><i>${wh.spun ? "Ver" : "Girar"}</i></button>` : ""}
           <div class="ap-card"><h3>Código promocional</h3>
             <form id="cp-f" style="display:flex;gap:8px"><input class="input" name="c" placeholder="Digite o código" required style="text-transform:uppercase"><button class="btn btn-dark">Resgatar</button></form></div>
           <div class="bz-tabs"><button data-bz="a" class="active">Disponíveis${avail.length ? ` <i>${avail.length}</i>` : ""}</button><button data-bz="b">Em andamento${active.length ? ` <i>${active.length}</i>` : ""}</button><button data-bz="h">Histórico</button></div>
