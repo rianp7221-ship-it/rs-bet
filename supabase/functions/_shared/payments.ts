@@ -140,17 +140,18 @@ const efiTxid = (ref: string) => {
 
 function efi(): PaymentProvider {
   const { call, pixKey } = efiApi();
-  const old = Deno.env.get("EFI_OLD_CLIENT_ID") ? efiApi("EFI_OLD_") : null;
-  const getCob = async (id: string) => {
-    try { return await call<EfiCob>(`/v2/cob/${encodeURIComponent(id)}`); }
+  let old: ReturnType<typeof efiApi> | null = null;
+  try { if (Deno.env.get("EFI_OLD_CLIENT_ID")) old = efiApi("EFI_OLD_"); } catch { /* conta anterior mal configurada: só a nova */ }
+  const getCob = async (id: string): Promise<[EfiCob, typeof call]> => {
+    try { return [await call<EfiCob>(`/v2/cob/${encodeURIComponent(id)}`), call]; }
     catch (e) {
       if (!old || !/Nenhuma cobrança encontrada/.test((e as Error).message)) throw e;
-      return await old.call<EfiCob>(`/v2/cob/${encodeURIComponent(id)}`);
+      return [await old.call<EfiCob>(`/v2/cob/${encodeURIComponent(id)}`), old.call];
     }
   };
-  const qr = async (c: EfiCob) => {
+  const qr = async (c: EfiCob, api = call) => {
     if (!c.pixCopiaECola) return null;
-    const img = c.loc ? await call<{ imagemQrcode?: string }>(`/v2/loc/${c.loc.id}/qrcode`).catch(() => null) : null;
+    const img = c.loc ? await api<{ imagemQrcode?: string }>(`/v2/loc/${c.loc.id}/qrcode`).catch(() => null) : null;
     return { qr_code: c.pixCopiaECola, qr_base64: img?.imagemQrcode?.replace(/^data:image\/\w+;base64,/, "") ?? null, ticket_url: null };
   };
   return {
@@ -171,7 +172,7 @@ function efi(): PaymentProvider {
       return { id: cob.txid, ...ch, expires_at: c.expiresAt.toISOString() };
     },
     async getPayment(id) {
-      const c = await getCob(id);
+      const [c, api] = await getCob(id);
       const paid = (c.pix ?? []).reduce((s, p) => s + Number(p.valor), 0);
       const refunded = (c.pix ?? []).some((p) => p.devolucoes?.some((d) => d.status === "DEVOLVIDO"));
       const expired = new Date(c.calendario.criacao).getTime() + c.calendario.expiracao * 1000 < Date.now();
@@ -180,7 +181,7 @@ function efi(): PaymentProvider {
       return {
         id: c.txid, amount: paid || Number(c.valor.original), reference: c.txid.match(/^rsdep(\d+)x/)?.[1] ?? null,
         status, detail: `${c.status}${status === "failed" && c.status === "ATIVA" ? "/expirada" : ""}`,
-        charge: status === "pending" ? await qr(c) : null,
+        charge: status === "pending" ? await qr(c, api) : null,
       };
     },
     async webhookPaymentId(_req, url, body) {
