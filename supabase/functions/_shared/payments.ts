@@ -101,16 +101,17 @@ function mercadoPago(token: string, webhookSecret?: string): PaymentProvider {
 // ---------- Efí (API Pix do Bacen, exige certificado mTLS) ----------
 // Secrets: EFI_CLIENT_ID, EFI_CLIENT_SECRET, EFI_CERT e EFI_KEY (PEM do .p12 de Produção), EFI_PIX_KEY
 // e, opcional, EFI_WEBHOOK_TOKEN (vai na URL do webhook cadastrado na Efí).
+// Troca de conta: os secrets EFI_OLD_CLIENT_ID/SECRET/CERT/KEY da conta anterior continuam conferindo as cobranças criadas nela.
 type EfiCob = {
   txid: string; status: string; pixCopiaECola?: string; loc?: { id: number };
   calendario: { criacao: string; expiracao: number }; valor: { original: string };
   pix?: { valor: string; devolucoes?: { status: string }[] }[];
 };
 
-function efiApi() {
-  const env = (k: string) => { const v = Deno.env.get(k); if (!v) throw new Error(`Efí não configurada (secret ${k})`); return v; };
-  const client = Deno.createHttpClient({ cert: env("EFI_CERT"), key: env("EFI_KEY") });
-  const basic = btoa(`${env("EFI_CLIENT_ID")}:${env("EFI_CLIENT_SECRET")}`);
+function efiApi(prefix = "EFI_") {
+  const env = (k: string) => { const v = Deno.env.get(prefix + k); if (!v) throw new Error(`Efí não configurada (secret ${prefix + k})`); return v; };
+  const client = Deno.createHttpClient({ cert: env("CERT"), key: env("KEY") });
+  const basic = btoa(`${env("CLIENT_ID")}:${env("CLIENT_SECRET")}`);
   let token = "", until = 0;
   const call = async <T>(path: string, init: RequestInit = {}): Promise<T> => {
     if (Date.now() > until) {
@@ -129,7 +130,7 @@ function efiApi() {
     if (!r.ok) throw new Error(`Efí ${r.status}: ${b?.mensagem ?? b?.nome ?? "erro"}`);
     return b as T;
   };
-  return { call, pixKey: env("EFI_PIX_KEY") };
+  return { call, pixKey: prefix === "EFI_" ? env("PIX_KEY") : "" };
 }
 
 const efiTxid = (ref: string) => {
@@ -139,6 +140,14 @@ const efiTxid = (ref: string) => {
 
 function efi(): PaymentProvider {
   const { call, pixKey } = efiApi();
+  const old = Deno.env.get("EFI_OLD_CLIENT_ID") ? efiApi("EFI_OLD_") : null;
+  const getCob = async (id: string) => {
+    try { return await call<EfiCob>(`/v2/cob/${encodeURIComponent(id)}`); }
+    catch (e) {
+      if (!old || !/Nenhuma cobrança encontrada/.test((e as Error).message)) throw e;
+      return await old.call<EfiCob>(`/v2/cob/${encodeURIComponent(id)}`);
+    }
+  };
   const qr = async (c: EfiCob) => {
     if (!c.pixCopiaECola) return null;
     const img = c.loc ? await call<{ imagemQrcode?: string }>(`/v2/loc/${c.loc.id}/qrcode`).catch(() => null) : null;
@@ -162,7 +171,7 @@ function efi(): PaymentProvider {
       return { id: cob.txid, ...ch, expires_at: c.expiresAt.toISOString() };
     },
     async getPayment(id) {
-      const c = await call<EfiCob>(`/v2/cob/${encodeURIComponent(id)}`);
+      const c = await getCob(id);
       const paid = (c.pix ?? []).reduce((s, p) => s + Number(p.valor), 0);
       const refunded = (c.pix ?? []).some((p) => p.devolucoes?.some((d) => d.status === "DEVOLVIDO"));
       const expired = new Date(c.calendario.criacao).getTime() + c.calendario.expiracao * 1000 < Date.now();
