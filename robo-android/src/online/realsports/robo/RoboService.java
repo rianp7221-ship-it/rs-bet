@@ -1,0 +1,483 @@
+package online.realsports.robo;
+
+import android.accessibilityservice.AccessibilityService;
+import android.accessibilityservice.GestureDescription;
+import android.app.KeyguardManager;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.graphics.Path;
+import android.graphics.Rect;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.PowerManager;
+import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
+
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.text.Normalizer;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.LinkedList;
+import java.util.List;
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Robô que paga, no app da Efí, os saques da fila automática (edge function robo-saque).
+ * Regra de ouro: só responde ok=1 depois de ver "Pix enviado" com o valor certo na tela.
+ * Qualquer dúvida responde ok=0, o site pausa o robô e avisa no WhatsApp para conferir no extrato.
+ */
+public class RoboService extends AccessibilityService {
+  static volatile RoboService inst;
+  static volatile String status = "Iniciando";
+  static final LinkedList<String> log = new LinkedList<>();
+
+  private static final Pattern ERRO = Pattern.compile(
+      "não foi possível|nao foi possivel|\\berro\\b|inválid|invalid|expirad|insuficiente|incorret|tente novamente|\\bfalha|bloquead|excedid",
+      Pattern.CASE_INSENSITIVE);
+  private static final Pattern E2E = Pattern.compile("E\\d{20}[A-Za-z0-9]{11}");
+
+  private volatile boolean alive;
+  private PowerManager.WakeLock wake;
+
+  static class Falha extends Exception {
+    Falha(String m) { super(m); }
+  }
+
+  @Override protected void onServiceConnected() {
+    inst = this;
+    alive = true;
+    wake = ((PowerManager) getSystemService(POWER_SERVICE)).newWakeLock(
+        PowerManager.SCREEN_BRIGHT_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP, "robo:tela");
+    new Thread(this::loop, "robo").start();
+    add("Acessibilidade ligada");
+  }
+
+  @Override public boolean onUnbind(Intent i) {
+    alive = false;
+    inst = null;
+    if (wake != null && wake.isHeld()) wake.release();
+    return super.onUnbind(i);
+  }
+
+  @Override public void onAccessibilityEvent(AccessibilityEvent e) {}
+  @Override public void onInterrupt() {}
+
+  SharedPreferences prefs() { return getSharedPreferences("robo", MODE_PRIVATE); }
+
+  static void add(String s) {
+    String l = new SimpleDateFormat("HH:mm:ss", Locale.US).format(new Date()) + "  " + s;
+    synchronized (log) {
+      log.addFirst(l);
+      while (log.size() > 60) log.removeLast();
+    }
+  }
+
+  private void setStatus(String s) {
+    if (!s.equals(status)) add(s);
+    status = s;
+  }
+
+  private static void sleep(long ms) {
+    try { Thread.sleep(ms); } catch (InterruptedException ignored) {}
+  }
+
+  // ---------------------------------------------------------------- loop principal
+
+  private void loop() {
+    while (alive) {
+      try {
+        SharedPreferences p = prefs();
+        String pend = p.getString("job", null);
+        if (pend != null) {
+          // o app parou no meio de um pagamento: reporta o que se sabe
+          JSONObject j = new JSONObject(pend);
+          String res = j.optString("resultado", "");
+          boolean ok = res.startsWith("OK:");
+          String info = res.isEmpty() ? "Robô reiniciou no meio do pagamento: confira no extrato" : res.substring(3);
+          if (j.getLong("id") > 0) reportar(j.getLong("id"), ok, info);
+          p.edit().remove("job").commit();
+          continue;
+        }
+        boolean ligado = p.getBoolean("ligado", false);
+        String teste = p.getString("teste", null);
+        if (!ligado && teste == null) {
+          if (wake.isHeld()) wake.release();
+          setStatus("Desligado");
+          sleep(2000);
+          continue;
+        }
+        if (!wake.isHeld()) wake.acquire();
+        if (p.getString("senha", "").isEmpty()) { setStatus("Falta a senha da Efí"); sleep(3000); continue; }
+        if (((KeyguardManager) getSystemService(KEYGUARD_SERVICE)).isKeyguardLocked()) {
+          setStatus("Tela bloqueada: tire o bloqueio de tela do celular");
+          sleep(5000);
+          continue;
+        }
+
+        JSONObject job;
+        if (teste != null) {
+          p.edit().remove("teste").commit();
+          job = new JSONObject().put("id", -1).put("valor", "0.01").put("chave", teste)
+              .put("codigo", Pix.brcode(teste, 0.01, "TESTE ROBO"));
+          add("Teste: R$ 0,01 para o CPF " + teste);
+        } else {
+          job = buscar();
+          if (job.optLong("id") <= 0) {
+            setStatus("Sem saque na fila. Conferindo de novo a cada 20 s");
+            sleep(20000);
+            continue;
+          }
+          add("Saque #" + job.getLong("id") + ": R$ " + job.getString("valor") + " para " + job.optString("nome"));
+        }
+        p.edit().putString("job", job.toString()).commit();
+
+        String res;
+        try {
+          res = "OK:" + pagar(job);
+        } catch (Falha f) {
+          res = "ER:" + f.getMessage();
+        }
+        job.put("resultado", res);
+        p.edit().putString("job", job.toString()).commit();
+        boolean ok = res.startsWith("OK:");
+        add((ok ? "PAGO " : "FALHOU ") + res.substring(3));
+        long id = job.getLong("id");
+        if (id > 0) reportar(id, ok, res.substring(3));
+        p.edit().remove("job").commit();
+        voltarInicio();
+        if (!ok) {
+          setStatus("Falhou: o site pausou o robô. Confira no extrato e despause no admin");
+          sleep(20000);
+        }
+      } catch (Exception e) {
+        setStatus("Erro: " + e.getMessage());
+        sleep(15000);
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- site
+
+  private String http(String method, String query) throws Exception {
+    HttpURLConnection c = (HttpURLConnection) new URL(Config.URL + "?t=" + Config.TOKEN + query).openConnection();
+    c.setRequestMethod(method);
+    c.setConnectTimeout(15000);
+    c.setReadTimeout(20000);
+    int code = c.getResponseCode();
+    InputStream in = code < 400 ? c.getInputStream() : c.getErrorStream();
+    ByteArrayOutputStream b = new ByteArrayOutputStream();
+    byte[] buf = new byte[4096];
+    int n;
+    while (in != null && (n = in.read(buf)) > 0) b.write(buf, 0, n);
+    String body = b.toString("UTF-8");
+    if (code != 200) throw new Exception("site respondeu " + code + " " + body);
+    return body;
+  }
+
+  private JSONObject buscar() throws Exception {
+    return new JSONObject(http("GET", ""));
+  }
+
+  /** Tenta até o site responder: o site só aceita o resultado uma vez (saque em "sending"). */
+  private void reportar(long id, boolean ok, String info) {
+    for (int i = 0; alive; i++) {
+      try {
+        String r = http("POST", "&id=" + id + "&ok=" + (ok ? 1 : 0) + "&info=" + URLEncoder.encode(info, "UTF-8"));
+        add("Site: " + r);
+        return;
+      } catch (Exception e) {
+        setStatus("Sem internet para avisar o site do saque #" + id + ". Tentando de novo");
+        sleep(10000);
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- Efí
+
+  private String efiPkg() {
+    String pk = prefs().getString("pkg", "");
+    if (!pk.isEmpty()) return pk;
+    PackageManager pm = getPackageManager();
+    Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+    for (ResolveInfo r : pm.queryIntentActivities(i, 0)) {
+      String label = norm(String.valueOf(r.loadLabel(pm)));
+      String pn = r.activityInfo.packageName;
+      if (label.equals("efi") || label.startsWith("efi ") || pn.contains("gerencianet") || pn.contains(".efi")) {
+        prefs().edit().putString("pkg", pn).apply();
+        return pn;
+      }
+    }
+    return "";
+  }
+
+  private void abrirEfi() throws Falha {
+    String pk = efiPkg();
+    if (pk.isEmpty()) throw new Falha("não achei o app da Efí neste celular");
+    Intent i = getPackageManager().getLaunchIntentForPackage(pk);
+    if (i == null) throw new Falha("não consegui abrir o app da Efí");
+    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+    startActivity(i);
+  }
+
+  private String pagar(JSONObject job) throws Exception {
+    String valor = job.getString("valor");                       // "70.00"
+    String centavos = String.valueOf(Math.round(Double.parseDouble(valor) * 100));
+    String cpf = job.getString("chave").replaceAll("\\D", "");
+    String codigo = job.getString("codigo");
+    String senha = prefs().getString("senha", "");
+    if (cpf.length() != 11) throw new Falha("chave não é CPF: pague manual");
+    String cpfMeio = cpf.substring(3, 6) + "." + cpf.substring(6, 9);
+
+    // 1) início da Efí → Fazer Pix
+    setStatus("Abrindo a Efí");
+    String pk = efiPkg();
+    long fim = System.currentTimeMillis() + 45000;
+    while (true) {
+      if (System.currentTimeMillis() > fim) throw new Falha("não achei o botão Fazer Pix na Efí");
+      AccessibilityNodeInfo r = root();
+      if (r == null || !pk.equals(String.valueOf(r.getPackageName()))) { abrirEfi(); sleep(3000); continue; }
+      if (achar(r, "Pix Copia e Cola") != null) break;
+      AccessibilityNodeInfo b = achar(r, "Fazer Pix");
+      if (b != null) { clicar(b); sleep(1500); continue; }
+      performGlobalAction(GLOBAL_ACTION_BACK);
+      sleep(1500);
+    }
+
+    // 2) Pix Copia e Cola
+    clicar(esperar("Pix Copia e Cola", 10000));
+    setStatus("Colando o código");
+    AccessibilityNodeInfo campo = esperarCampo(15000);
+    Bundle a = new Bundle();
+    a.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, codigo);
+    campo.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, a);
+    sleep(800);
+    if (!textoTela().contains("br.gov.bcb.pix")) {
+      copiar(codigo);
+      AccessibilityNodeInfo colar = achar(root(), "Colar código");
+      if (colar != null) clicar(colar);
+      sleep(1000);
+    }
+    if (!textoTela().contains("br.gov.bcb.pix")) throw new Falha("não consegui colar o código na Efí");
+    clicar(esperar("Continuar", 8000));
+
+    // 3) Validação dos dados: confere valor e CPF antes de autorizar
+    setStatus("Conferindo valor e CPF");
+    fim = System.currentTimeMillis() + 30000;
+    AccessibilityNodeInfo autorizar;
+    while ((autorizar = achar(root(), "Autorizar pagamento")) == null) {
+      String erro = erroNaTela();
+      if (erro != null) throw new Falha("Efí recusou o código: " + erro);
+      if (System.currentTimeMillis() > fim) throw new Falha("a Efí não abriu a tela de autorizar");
+      sleep(700);
+    }
+    sleep(800);
+    if (!temValor(centavos)) throw new Falha("valor na tela da Efí diferente de R$ " + valor);
+    if (!textoTela().contains(cpfMeio)) {
+      rolar();
+      if (!textoTela().contains(cpfMeio)) throw new Falha("CPF na tela da Efí não é o do saque");
+    }
+    clicar(achar(root(), "Autorizar pagamento"));
+
+    // 4) Assinatura eletrônica
+    setStatus("Digitando a senha");
+    clicar(esperar("Confirmo que li", 15000));
+    fim = System.currentTimeMillis() + 10000;
+    while (letras() < 10) {
+      if (System.currentTimeMillis() > fim) throw new Falha("o teclado da senha não apareceu");
+      if (System.currentTimeMillis() > fim - 5000) { AccessibilityNodeInfo c = achar(root(), "Confirmo que li"); if (c != null) clicar(c); }
+      sleep(700);
+    }
+    if (!temValor(centavos)) throw new Falha("valor na assinatura diferente de R$ " + valor);
+    for (char ch : senha.toCharArray()) {
+      AccessibilityNodeInfo t = tecla(ch);
+      if (t == null) throw new Falha("não achei a letra da senha no teclado");
+      clicar(t);
+      sleep(450);
+    }
+    sleep(1000);
+
+    // daqui em diante o Pix pode ter saído: qualquer dúvida é "confira no extrato"
+    JSONObject j = new JSONObject(prefs().getString("job", "{}"));
+    j.put("resultado", "ER:Robô parou depois da senha: confira no extrato da Efí");
+    prefs().edit().putString("job", j.toString()).commit();
+    if (!sucesso()) {
+      AccessibilityNodeInfo fazer = achar(root(), "Fazer Pix");
+      if (fazer != null) clicar(fazer);
+    }
+    setStatus("Esperando a confirmação da Efí");
+    fim = System.currentTimeMillis() + 60000;
+    while (!sucesso()) {
+      String erro = erroNaTela();
+      if (erro != null) throw new Falha("Efí: " + erro + " (confira no extrato)");
+      if (System.currentTimeMillis() > fim) throw new Falha("Efí não confirmou em 1 min: confira no extrato");
+      sleep(700);
+    }
+    sleep(1500);
+    String tela = textoTela();
+    Matcher m = E2E.matcher(tela.replace(" ", "").replace("\n", ""));
+    String e2e = m.find() ? m.group() : "sem-e2e";
+    if (!temValor(centavos)) return e2e + " (valor do comprovante não conferido)";
+    return e2e;
+  }
+
+  private boolean sucesso() {
+    String t = norm(textoTela());
+    return t.contains("pix enviado");
+  }
+
+  private void voltarInicio() {
+    for (int i = 0; i < 6; i++) {
+      AccessibilityNodeInfo r = root();
+      if (r != null && achar(r, "Fazer Pix") != null && achar(r, "Confirmo que li") == null) return;
+      performGlobalAction(GLOBAL_ACTION_BACK);
+      sleep(1200);
+    }
+  }
+
+  // ---------------------------------------------------------------- tela
+
+  private AccessibilityNodeInfo root() {
+    try { return getRootInActiveWindow(); } catch (Exception e) { return null; }
+  }
+
+  static String norm(String s) {
+    return Normalizer.normalize(s == null ? "" : s, Normalizer.Form.NFD)
+        .replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT).trim();
+  }
+
+  private static String txt(AccessibilityNodeInfo n) {
+    CharSequence t = n.getText();
+    if (t != null && t.length() > 0) return t.toString();
+    CharSequence d = n.getContentDescription();
+    return d == null ? "" : d.toString();
+  }
+
+  private static void nos(AccessibilityNodeInfo n, List<AccessibilityNodeInfo> out) {
+    if (n == null) return;
+    out.add(n);
+    for (int i = 0; i < n.getChildCount(); i++) nos(n.getChild(i), out);
+  }
+
+  private List<AccessibilityNodeInfo> todos() {
+    List<AccessibilityNodeInfo> l = new ArrayList<>();
+    nos(root(), l);
+    return l;
+  }
+
+  private String textoTela() {
+    StringBuilder b = new StringBuilder();
+    for (AccessibilityNodeInfo n : todos()) {
+      CharSequence t = n.getText(), d = n.getContentDescription();
+      if (t != null) b.append(t).append('\n');
+      if (d != null) b.append(d).append('\n');
+    }
+    return b.toString();
+  }
+
+  private AccessibilityNodeInfo achar(AccessibilityNodeInfo r, String texto) {
+    if (r == null) return null;
+    List<AccessibilityNodeInfo> l = new ArrayList<>();
+    nos(r, l);
+    String q = norm(texto);
+    AccessibilityNodeInfo melhor = null;
+    for (AccessibilityNodeInfo n : l) {
+      String t = norm(txt(n));
+      if (t.equals(q)) return n;
+      if (melhor == null && t.contains(q) && t.length() < q.length() + 40) melhor = n;
+    }
+    return melhor;
+  }
+
+  private AccessibilityNodeInfo esperar(String texto, long ms) throws Falha {
+    long fim = System.currentTimeMillis() + ms;
+    while (System.currentTimeMillis() < fim) {
+      AccessibilityNodeInfo n = achar(root(), texto);
+      if (n != null) return n;
+      sleep(500);
+    }
+    throw new Falha("não apareceu \"" + texto + "\" na Efí");
+  }
+
+  private AccessibilityNodeInfo esperarCampo(long ms) throws Falha {
+    long fim = System.currentTimeMillis() + ms;
+    while (System.currentTimeMillis() < fim) {
+      for (AccessibilityNodeInfo n : todos()) if (n.isEditable()) return n;
+      sleep(500);
+    }
+    throw new Falha("não achei o campo do código na Efí");
+  }
+
+  private String erroNaTela() {
+    for (AccessibilityNodeInfo n : todos()) {
+      String t = txt(n);
+      if (t.length() < 200 && ERRO.matcher(t).find()) return t.replace('\n', ' ');
+    }
+    return null;
+  }
+
+  /** Algum texto da tela com vírgula e os mesmos dígitos do valor (70,00 / R$ 1.234,56). */
+  private boolean temValor(String centavos) {
+    for (AccessibilityNodeInfo n : todos()) {
+      String t = txt(n);
+      if (!t.contains(",") || t.length() > 40) continue;
+      String d = t.replaceAll("\\D", "").replaceFirst("^0+(?=\\d)", "");
+      if (d.equals(centavos)) return true;
+    }
+    return false;
+  }
+
+  private int letras() {
+    int c = 0;
+    for (AccessibilityNodeInfo n : todos()) if (txt(n).trim().matches("[A-Za-z]")) c++;
+    return c;
+  }
+
+  private AccessibilityNodeInfo tecla(char ch) {
+    for (AccessibilityNodeInfo n : todos()) {
+      String t = txt(n).trim();
+      if (t.length() == 1 && t.equalsIgnoreCase(String.valueOf(ch))) return n;
+    }
+    return null;
+  }
+
+  private void rolar() {
+    for (AccessibilityNodeInfo n : todos()) {
+      if (n.isScrollable()) { n.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD); sleep(1000); return; }
+    }
+  }
+
+  private void clicar(AccessibilityNodeInfo n) throws Falha {
+    if (n == null) throw new Falha("botão sumiu da tela");
+    AccessibilityNodeInfo c = n;
+    while (c != null && !c.isClickable()) c = c.getParent();
+    if (c != null && c.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return;
+    Rect r = new Rect();
+    n.getBoundsInScreen(r);
+    Path p = new Path();
+    p.moveTo(r.exactCenterX(), r.exactCenterY());
+    dispatchGesture(new GestureDescription.Builder()
+        .addStroke(new GestureDescription.StrokeDescription(p, 0, 60)).build(), null, null);
+  }
+
+  private void copiar(String s) {
+    Handler h = new Handler(Looper.getMainLooper());
+    h.post(() -> ((ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE))
+        .setPrimaryClip(ClipData.newPlainText("pix", s)));
+    sleep(500);
+  }
+}
