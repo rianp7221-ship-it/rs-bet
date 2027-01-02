@@ -99,6 +99,22 @@ public class MainActivity extends Activity {
       toast("Senha de login salva só neste celular");
     });
 
+    texto(l, "PIN do celular (se a Efí pedir para desbloquear)", 17);
+    EditText pin = new EditText(this);
+    pin.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+    pin.setTextColor(Color.WHITE);
+    pin.setHint(prefs().getString("pin", "").isEmpty() ? "digite o PIN" : "PIN salvo (digite para trocar)");
+    pin.setHintTextColor(Color.GRAY);
+    l.addView(pin);
+    botao(l, "Salvar PIN", v -> {
+      String s = pin.getText().toString().trim();
+      if (!s.matches("[0-9]{4,16}")) { toast("O PIN precisa ser só números"); return; }
+      prefs().edit().putString("pin", s).apply();
+      pin.setText("");
+      pin.setHint("PIN salvo (digite para trocar)");
+      toast("PIN salvo só neste celular");
+    });
+
     texto(l, "3. Teste: paga R$ 0,01 para o seu CPF", 17);
     EditText cpf = new EditText(this);
     cpf.setInputType(InputType.TYPE_CLASS_NUMBER);

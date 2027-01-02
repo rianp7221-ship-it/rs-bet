@@ -12,6 +12,7 @@ import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Path;
 import android.graphics.Rect;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -248,10 +249,16 @@ public class RoboService extends AccessibilityService {
     setStatus("Abrindo a Efí");
     String pk = efiPkg();
     long fim = System.currentTimeMillis() + 45000;
-    int logins = 0;
+    int logins = 0, pins = 0;
     while (true) {
       if (System.currentTimeMillis() > fim) throw new Falha("não achei o botão Fazer Pix na Efí");
       AccessibilityNodeInfo r = root();
+      if (r != null && !pk.equals(String.valueOf(r.getPackageName())) && telaPin(r)) {
+        if (++pins > 1) throw new Falha("o celular não desbloqueou com o PIN salvo: confira o PIN");
+        digitarPin();
+        fim += 15000;
+        continue;
+      }
       if (r == null || !pk.equals(String.valueOf(r.getPackageName()))) { abrirEfi(); sleep(3000); continue; }
       if (achar(r, "Pix Copia e Cola") != null) break;
       if (achar(r, "Informe sua senha") != null || achar(r, "Acesse sua conta") != null) {
@@ -323,11 +330,19 @@ public class RoboService extends AccessibilityService {
       sleep(700);
     }
     if (!temValor(centavos)) throw new Falha("valor na assinatura diferente de R$ " + valor);
-    for (char ch : senha.toCharArray()) {
-      AccessibilityNodeInfo t = tecla(ch);
-      if (t == null) throw new Falha("não achei a letra da senha no teclado");
+    for (int k = 0; k < senha.length(); k++) {
+      AccessibilityNodeInfo t = null;
+      long ate = System.currentTimeMillis() + 6000;
+      while ((t = tecla(senha.charAt(k))) == null && System.currentTimeMillis() < ate) sleep(400);
+      if (t == null) {
+        add("Teclado da Efí mostrou: " + visiveis() + " (a " + (k + 1) + "ª letra da senha salva não está nele)");
+        throw new Falha("não achei a letra da senha no teclado: a senha salva no robô é a mesma da Efí?");
+      }
+      String antes = visiveis();
       clicar(t);
-      sleep(450);
+      long mudou = System.currentTimeMillis() + 2000;
+      while (antes.equals(visiveis()) && System.currentTimeMillis() < mudou) sleep(150);
+      sleep(400);
     }
     sleep(1000);
 
@@ -370,6 +385,36 @@ public class RoboService extends AccessibilityService {
   }
 
   // ---------------------------------------------------------------- tela
+
+  /** Tela do sistema pedindo o PIN do celular (desbloqueio da Efí ou da tela). */
+  private boolean telaPin(AccessibilityNodeInfo r) {
+    String pn = String.valueOf(r.getPackageName());
+    if (!(pn.startsWith("com.android.") || pn.startsWith("com.samsung.") || pn.startsWith("com.google.android."))) return false;
+    boolean pin = norm(textoTela()).contains("pin");
+    for (AccessibilityNodeInfo n : todos()) if (n.isEditable() && (pin || n.isPassword())) return true;
+    return false;
+  }
+
+  private void digitarPin() throws Falha {
+    String pin = prefs().getString("pin", "");
+    if (pin.isEmpty()) throw new Falha("o celular pediu o PIN: salve ele no app do robô");
+    setStatus("Desbloqueando com o PIN");
+    AccessibilityNodeInfo c = null;
+    for (AccessibilityNodeInfo n : todos()) if (n.isEditable()) { c = n; break; }
+    if (c == null) throw new Falha("não achei o campo do PIN");
+    Bundle a = new Bundle();
+    a.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, pin);
+    c.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, a);
+    sleep(600);
+    AccessibilityNodeInfo b = null;
+    for (String t : new String[]{"Continuar", "OK", "Confirmar", "Continue", "Enter"}) {
+      for (AccessibilityNodeInfo n : todos()) if (norm(txt(n)).equals(norm(t))) { b = n; break; }
+      if (b != null) break;
+    }
+    if (b != null) clicar(b);
+    else if (Build.VERSION.SDK_INT >= 30) c.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.getId());
+    sleep(3000);
+  }
 
   private AccessibilityNodeInfo root() {
     try { return getRootInActiveWindow(); } catch (Exception e) { return null; }
@@ -467,6 +512,11 @@ public class RoboService extends AccessibilityService {
     return c;
   }
 
+  private String visiveis() {
+    StringBuilder v = new StringBuilder();
+    for (AccessibilityNodeInfo n : todos()) { String x = txt(n).trim(); if (x.length() == 1 && Character.isLetter(x.charAt(0))) v.append(x.toUpperCase()); }
+    return v.toString();
+  }
   private AccessibilityNodeInfo tecla(char ch) {
     for (AccessibilityNodeInfo n : todos()) {
       String t = txt(n).trim();
