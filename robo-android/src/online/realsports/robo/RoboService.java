@@ -331,12 +331,13 @@ public class RoboService extends AccessibilityService {
 
     // 4) Assinatura eletrônica
     setStatus("Digitando a senha");
-    clicar(esperar("Confirmo que li", 15000));
-    fim = System.currentTimeMillis() + 10000;
-    while (letras() < 10) {
+    esperar("Confirmo que li", 15000);
+    fim = System.currentTimeMillis() + 16000;
+    for (int tent = 0; letras() < 10; tent++) {
       if (System.currentTimeMillis() > fim) throw new Falha("o teclado da senha não apareceu");
-      if (System.currentTimeMillis() > fim - 5000) { AccessibilityNodeInfo c = achar(root(), "Confirmo que li"); if (c != null) clicar(c); }
-      sleep(700);
+      marcarConfirmo(tent);
+      long ate = System.currentTimeMillis() + 2500;
+      while (letras() < 10 && System.currentTimeMillis() < ate) sleep(300);
     }
     if (!temValor(centavos)) throw new Falha("valor na assinatura diferente de R$ " + valor);
     for (int k = 0; k < senha.length(); k++) {
@@ -521,6 +522,22 @@ public class RoboService extends AccessibilityService {
     return c;
   }
 
+  /** Marca o "Confirmo que li": a caixinha, o texto ou o lado esquerdo dele, um jeito por tentativa. */
+  private void marcarConfirmo(int tent) throws Falha {
+    AccessibilityNodeInfo t = achar(root(), "Confirmo que li");
+    if (tent % 3 == 0) {
+      for (AccessibilityNodeInfo n : todos()) if (n.isCheckable() && !n.isChecked()) { clicar(n); return; }
+    }
+    if (t == null) return;
+    if (tent % 3 == 1) { clicar(t); return; }
+    Rect r = new Rect();
+    t.getBoundsInScreen(r);
+    float x = Math.max(5, r.left - r.height() * 0.8f), y = r.exactCenterY();
+    Path p = new Path();
+    p.moveTo(x, y);
+    dispatchGesture(new GestureDescription.Builder()
+        .addStroke(new GestureDescription.StrokeDescription(p, 0, 60)).build(), null, null);
+  }
   private String visiveis() {
     StringBuilder v = new StringBuilder();
     for (AccessibilityNodeInfo n : todos()) { String x = txt(n).trim(); if (x.length() == 1 && Character.isLetter(x.charAt(0))) v.append(x.toUpperCase()); }
