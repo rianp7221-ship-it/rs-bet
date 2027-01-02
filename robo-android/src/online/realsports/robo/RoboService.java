@@ -109,7 +109,7 @@ public class RoboService extends AccessibilityService {
           String res = j.optString("resultado", "");
           boolean ok = res.startsWith("OK:");
           String info = res.isEmpty() ? "Robô reiniciou no meio do pagamento: confira no extrato" : res.substring(3);
-          if (j.getLong("id") > 0) reportar(j.getLong("id"), ok, info);
+          if (j.getLong("id") > 0 && !reportar(j.getLong("id"), ok, info)) continue;
           p.edit().remove("job").commit();
           continue;
         }
@@ -157,7 +157,7 @@ public class RoboService extends AccessibilityService {
         boolean ok = res.startsWith("OK:");
         add((ok ? "PAGO " : "FALHOU ") + res.substring(3));
         long id = job.getLong("id");
-        if (id > 0) reportar(id, ok, res.substring(3));
+        if (id > 0 && !reportar(id, ok, res.substring(3))) continue;
         p.edit().remove("job").commit();
         voltarInicio();
         if (!ok) {
@@ -194,17 +194,18 @@ public class RoboService extends AccessibilityService {
   }
 
   /** Tenta até o site responder: o site só aceita o resultado uma vez (saque em "sending"). */
-  private void reportar(long id, boolean ok, String info) {
+  private boolean reportar(long id, boolean ok, String info) {
     for (int i = 0; alive; i++) {
       try {
         String r = http("POST", "&id=" + id + "&ok=" + (ok ? 1 : 0) + "&info=" + URLEncoder.encode(info, "UTF-8"));
         add("Site: " + r);
-        return;
+        return true;
       } catch (Exception e) {
         setStatus("Sem internet para avisar o site do saque #" + id + ". Tentando de novo");
         sleep(10000);
       }
     }
+    return false;
   }
 
   // ---------------------------------------------------------------- Efí
