@@ -257,10 +257,10 @@ public class RoboService extends AccessibilityService {
       if (achar(r, "Informe sua senha") != null || achar(r, "Acesse sua conta") != null) {
         String login = prefs().getString("login", "");
         if (login.isEmpty()) throw new Falha("a Efí pediu a senha de login: salve ela no app do robô");
-        if (++logins > 1) throw new Falha("a Efí não entrou com a senha de login salva: confira a senha");
         AccessibilityNodeInfo c = null;
         for (AccessibilityNodeInfo n : todos()) if (n.isEditable()) { c = n; break; }
         if (c == null) { sleep(1000); continue; }
+        if (++logins > 1) throw new Falha("a Efí não entrou com a senha de login salva: confira a senha");
         setStatus("Entrando na Efí");
         Bundle lb = new Bundle();
         lb.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, login);
