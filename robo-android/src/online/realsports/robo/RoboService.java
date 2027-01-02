@@ -327,7 +327,21 @@ public class RoboService extends AccessibilityService {
       rolar();
       if (!textoTela().contains(cpfMeio)) throw new Falha("CPF na tela da Efí não é o do saque");
     }
-    clicar(achar(root(), "Autorizar pagamento"));
+    sleep(3000);
+    for (int tent = 1; ; tent++) {
+      clicar(achar(root(), "Autorizar pagamento"));
+      long ate = System.currentTimeMillis() + 8000;
+      boolean semSaldo = false;
+      while (System.currentTimeMillis() < ate) {
+        if (achar(root(), "Confirmo que li") != null) break;
+        if (norm(textoTela()).contains("saldo suficiente")) { semSaldo = true; break; }
+        sleep(400);
+      }
+      if (!semSaldo) break;
+      if (tent >= 4) throw new Falha("a Efí disse que não tem saldo para este Pix");
+      setStatus("Esperando a Efí carregar o saldo");
+      sleep(5000);
+    }
 
     // 4) Assinatura eletrônica
     setStatus("Digitando a senha");
@@ -362,7 +376,12 @@ public class RoboService extends AccessibilityService {
     prefs().edit().putString("job", j.toString()).commit();
     if (!sucesso()) {
       AccessibilityNodeInfo fazer = achar(root(), "Fazer Pix");
-      if (fazer != null) clicar(fazer);
+      long ate = System.currentTimeMillis() + 8000;
+      while (fazer != null && !habilitado(fazer) && System.currentTimeMillis() < ate && !sucesso()) {
+        sleep(400);
+        fazer = achar(root(), "Fazer Pix");
+      }
+      if (fazer != null && !sucesso()) clicar(fazer);
     }
     setStatus("Esperando a confirmação da Efí");
     fim = System.currentTimeMillis() + 60000;
@@ -497,6 +516,10 @@ public class RoboService extends AccessibilityService {
     throw new Falha("não achei o campo do código na Efí");
   }
 
+  private static boolean habilitado(AccessibilityNodeInfo n) {
+    for (AccessibilityNodeInfo c = n; c != null; c = c.getParent()) if (!c.isEnabled()) return false;
+    return true;
+  }
   private String erroNaTela() {
     for (AccessibilityNodeInfo n : todos()) {
       String t = txt(n);
