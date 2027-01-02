@@ -17,6 +17,9 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.graphics.PixelFormat;
+import android.view.View;
+import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 
@@ -54,6 +57,33 @@ public class RoboService extends AccessibilityService {
 
   private volatile boolean alive;
   private PowerManager.WakeLock wake;
+  private View tela;
+  private final Handler ui = new Handler(Looper.getMainLooper());
+
+  /** Janela invisível com FLAG_KEEP_SCREEN_ON: a tela não apaga nem bloqueia enquanto o robô está ligado. */
+  private void manterTela(boolean ligar) {
+    if (ligar) { if (!wake.isHeld()) wake.acquire(); } else if (wake.isHeld()) wake.release();
+    ui.post(() -> {
+      WindowManager wm = (WindowManager) getSystemService(WINDOW_SERVICE);
+      try {
+        if (ligar && tela == null) {
+          WindowManager.LayoutParams lp = new WindowManager.LayoutParams(1, 1,
+              WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+              WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                  | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+              PixelFormat.TRANSLUCENT);
+          View v = new View(this);
+          wm.addView(v, lp);
+          tela = v;
+        } else if (!ligar && tela != null) {
+          wm.removeView(tela);
+          tela = null;
+        }
+      } catch (Exception e) {
+        add("Não consegui manter a tela acesa: " + e.getMessage());
+      }
+    });
+  }
 
   static class Falha extends Exception {
     Falha(String m) { super(m); }
@@ -71,7 +101,7 @@ public class RoboService extends AccessibilityService {
   @Override public boolean onUnbind(Intent i) {
     alive = false;
     inst = null;
-    if (wake != null && wake.isHeld()) wake.release();
+    if (wake != null) manterTela(false);
     return super.onUnbind(i);
   }
 
@@ -117,12 +147,12 @@ public class RoboService extends AccessibilityService {
         boolean ligado = p.getBoolean("ligado", false);
         String teste = p.getString("teste", null);
         if (!ligado && teste == null) {
-          if (wake.isHeld()) wake.release();
+          manterTela(false);
           setStatus("Desligado");
           sleep(2000);
           continue;
         }
-        if (!wake.isHeld()) wake.acquire();
+        manterTela(true);
         if (p.getString("senha", "").isEmpty()) { setStatus("Falta a senha da Efí"); sleep(3000); continue; }
         if (((KeyguardManager) getSystemService(KEYGUARD_SERVICE)).isKeyguardLocked()) {
           setStatus("Tela bloqueada: tire o bloqueio de tela do celular");
