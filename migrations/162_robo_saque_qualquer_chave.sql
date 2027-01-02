@@ -1,5 +1,5 @@
 -- Robô de saques: paga qualquer chave (cpf, e-mail, telefone, aleatória) e qualquer nível de revisão/alerta,
--- respeitando withdraw_auto_max por saque e robo_saque_max_dia por dia. Alertas ficam para conferência manual depois.
+-- menos dupla aprovação, respeitando withdraw_auto_max por saque e robo_saque_max_dia por dia. Alertas ficam para conferência manual depois.
 CREATE OR REPLACE FUNCTION public._withdraw_auto_ok(p_level text, p_amount numeric)
  RETURNS boolean
  LANGUAGE sql
@@ -8,6 +8,7 @@ CREATE OR REPLACE FUNCTION public._withdraw_auto_ok(p_level text, p_amount numer
 AS $function$
   select coalesce((public._setting('withdraw_auto'))::text::boolean, false)
      and abs(p_amount) <= coalesce((public._setting('withdraw_auto_max'))::text::numeric, 0)
+     and p_level is distinct from 'dupla'
 $function$;
 
 CREATE OR REPLACE FUNCTION public.robo_saque_proximo()
@@ -40,7 +41,11 @@ begin
             where x.type = 'withdraw' and x.status = 'pending' and x.payout_status = 'queued' and x.pix_key is not null
               and x.pix_key_type in ('cpf', 'email', 'telefone', 'aleatoria')
             order by x.created_at for update skip locked loop
-    if v_hoje + abs(t.amount) > v_max then return; end if;
+    if t.review_level = 'dupla' then
+      update public.transactions set payout_status = null, payout_error = 'Precisa de 2 aprovadores: fica para pagar manual' where transactions.id = t.id;
+      continue;
+    end if;
+    if v_hoje + abs(t.amount) > v_max then continue; end if;
     select * into p from public.profiles where profiles.id = t.user_id;
     v_nome := coalesce(nullif(p.full_name, ''), p.username);
     update public.transactions set payout_status = 'sending', payout_at = now(), payout_error = null where transactions.id = t.id;
