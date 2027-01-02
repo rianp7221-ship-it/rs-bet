@@ -346,27 +346,27 @@ public class RoboService extends AccessibilityService {
     // 4) Assinatura eletrônica
     setStatus("Digitando a senha");
     esperar("Confirmo que li", 15000);
-    fim = System.currentTimeMillis() + 16000;
-    for (int tent = 0; letras() < 10; tent++) {
-      if (System.currentTimeMillis() > fim) throw new Falha("o teclado da senha não apareceu");
-      marcarConfirmo(tent);
-      long ate = System.currentTimeMillis() + 2500;
-      while (letras() < 10 && System.currentTimeMillis() < ate) sleep(300);
-    }
+    marcarCaixinha();
     if (!temValor(centavos)) throw new Falha("valor na assinatura diferente de R$ " + valor);
     for (int k = 0; k < senha.length(); k++) {
       AccessibilityNodeInfo t = null;
-      long ate = System.currentTimeMillis() + 6000;
-      while ((t = tecla(senha.charAt(k))) == null && System.currentTimeMillis() < ate) sleep(400);
+      long ate = System.currentTimeMillis() + 8000;
+      while ((t = tecla(senha.charAt(k))) == null && System.currentTimeMillis() < ate) sleep(300);
       if (t == null) {
         add("Teclado da Efí mostrou: " + visiveis() + " (a " + (k + 1) + "ª letra da senha salva não está nele)");
         throw new Falha("não achei a letra da senha no teclado: a senha salva no robô é a mesma da Efí?");
       }
       String antes = visiveis();
-      clicar(t);
-      long mudou = System.currentTimeMillis() + 2000;
-      while (antes.equals(visiveis()) && System.currentTimeMillis() < mudou) sleep(150);
-      sleep(400);
+      tocar(t);
+      long mudou = System.currentTimeMillis() + 5000;
+      boolean ultima = k == senha.length() - 1;
+      while (antes.equals(visiveis()) && System.currentTimeMillis() < mudou) {
+        if (ultima && fazerLiberado()) break;
+        sleep(150);
+      }
+      if (antes.equals(visiveis()) && !(ultima && fazerLiberado()))
+        throw new Falha("a Efí não aceitou o toque na " + (k + 1) + "ª letra");
+      sleep(300);
     }
     sleep(1000);
 
@@ -539,39 +539,158 @@ public class RoboService extends AccessibilityService {
     return false;
   }
 
-  private int letras() {
-    int c = 0;
-    for (AccessibilityNodeInfo n : todos()) if (txt(n).trim().matches("[A-Za-z]")) c++;
-    return c;
+  private boolean naTela(AccessibilityNodeInfo n) {
+    if (!n.isVisibleToUser()) return false;
+    Rect r = new Rect();
+    n.getBoundsInScreen(r);
+    return r.width() > 0 && r.height() > 0;
   }
 
-  /** Marca o "Confirmo que li": a caixinha, o texto ou o lado esquerdo dele, um jeito por tentativa. */
-  private void marcarConfirmo(int tent) throws Falha {
-    AccessibilityNodeInfo t = achar(root(), "Confirmo que li");
-    if (tent % 3 == 0) {
-      for (AccessibilityNodeInfo n : todos()) if (n.isCheckable() && !n.isChecked()) { clicar(n); return; }
+  /** Teclas da assinatura visíveis na tela. */
+  private List<AccessibilityNodeInfo> teclas() {
+    List<AccessibilityNodeInfo> l = new ArrayList<>();
+    for (AccessibilityNodeInfo n : todos()) {
+      String x = txt(n).trim();
+      if (x.length() == 1 && Character.isLetter(x.charAt(0)) && naTela(n)) l.add(n);
     }
-    if (t == null) return;
-    if (tent % 3 == 1) { clicar(t); return; }
+    return l;
+  }
+
+  private boolean tecladoAberto() {
+    List<AccessibilityNodeInfo> ts = teclas();
+    if (ts.size() < 10) return false;
+    AccessibilityNodeInfo c = achar(root(), "Confirmo que li");
+    if (c == null) return true;
+    Rect rc = new Rect(), rt = new Rect();
+    c.getBoundsInScreen(rc);
+    for (AccessibilityNodeInfo t : ts) {
+      t.getBoundsInScreen(rt);
+      if (Rect.intersects(rc, rt)) return false;
+    }
+    return true;
+  }
+
+
+  /** Retrato da tela para saber se um toque mudou alguma coisa. */
+  private String retrato() {
+    StringBuilder b = new StringBuilder();
+    Rect r = new Rect();
+    for (AccessibilityNodeInfo n : todos()) {
+      n.getBoundsInScreen(r);
+      b.append(n.getClassName()).append('|').append(txt(n)).append('|').append(n.isChecked())
+          .append('|').append(n.isSelected()).append('|').append(n.isVisibleToUser()).append('|').append(r.toShortString()).append('\n');
+    }
+    return b.toString();
+  }
+
+  /**
+   * Marca o "Confirmo que li" com toque de dedo e só segue quando o teclado da assinatura abrir.
+   * Só toca de novo se o toque anterior não mudou nada na tela, para nunca desmarcar.
+   */
+  private void marcarCaixinha() throws Falha {
+    setStatus("Marcando Confirmo que li");
+    long fim = System.currentTimeMillis() + 60000;
+    int toques = 0;
+    while (!tecladoAberto()) {
+      if (System.currentTimeMillis() > fim) {
+        diagnostico();
+        throw new Falha("o teclado da assinatura não abriu");
+      }
+      AccessibilityNodeInfo t = achar(root(), "Confirmo que li");
+      AccessibilityNodeInfo cx = caixa();
+      if (t == null || (cx != null && cx.isChecked())) { sleep(500); continue; }
+      if (toques >= 4) {
+        diagnostico();
+        throw new Falha("não consegui marcar a caixinha Confirmo que li");
+      }
+      String antes = retrato();
+      tocarCaixinha(t, toques++);
+      long ate = System.currentTimeMillis() + 4000;
+      while (antes.equals(retrato()) && System.currentTimeMillis() < ate) sleep(200);
+      if (antes.equals(retrato())) continue;
+      ate = System.currentTimeMillis() + 15000;
+      while (!tecladoAberto() && System.currentTimeMillis() < ate) sleep(300);
+      if (tecladoAberto()) break;
+      cx = caixa();
+      if (cx != null && !cx.isChecked()) continue;
+      diagnostico();
+      throw new Falha("toquei na caixinha mas o teclado da assinatura não abriu");
+    }
+    sleep(500);
+  }
+
+  private AccessibilityNodeInfo caixa() {
+    for (AccessibilityNodeInfo n : todos()) if (n.isCheckable() && naTela(n)) return n;
+    return null;
+  }
+
+  private void tocarCaixinha(AccessibilityNodeInfo t, int tent) throws Falha {
+    AccessibilityNodeInfo cx = caixa();
+    if (cx != null && !cx.isChecked() && tent % 2 == 0) { tocar(cx); return; }
     Rect r = new Rect();
     t.getBoundsInScreen(r);
-    float x = Math.max(5, r.left - r.height() * 0.8f), y = r.exactCenterY();
-    Path p = new Path();
-    p.moveTo(x, y);
-    dispatchGesture(new GestureDescription.Builder()
-        .addStroke(new GestureDescription.StrokeDescription(p, 0, 60)).build(), null, null);
+    if (tent % 2 == 0) tocar(Math.max(5, r.left - r.height() * 0.75f), r.exactCenterY());
+    else tocar(r.exactCenterX(), r.exactCenterY());
   }
+
+  private void diagnostico() {
+    Rect r = new Rect();
+    int cx = 0, mx = 0;
+    for (AccessibilityNodeInfo n : todos()) if (n.isCheckable()) { cx++; if (n.isChecked()) mx++; }
+    StringBuilder b = new StringBuilder("Tela da assinatura: " + cx + " caixinha(s), " + mx + " marcada(s), " + teclas().size() + " letra(s)");
+    AccessibilityNodeInfo t = achar(root(), "Confirmo que li");
+    if (t != null) {
+      t.getBoundsInScreen(r);
+      b.append(", texto em ").append(r.toShortString());
+      AccessibilityNodeInfo p = t.getParent();
+      if (p != null) {
+        for (int i = 0; i < p.getChildCount(); i++) {
+          AccessibilityNodeInfo c = p.getChild(i);
+          if (c == null) continue;
+          c.getBoundsInScreen(r);
+          b.append("; ").append(String.valueOf(c.getClassName()).replaceAll(".*\\.", "")).append(r.toShortString())
+              .append(c.isClickable() ? " clicável" : "").append(c.isCheckable() ? " marcável" : "");
+        }
+      }
+    }
+    add(b.toString());
+  }
+
+  private boolean fazerLiberado() {
+    AccessibilityNodeInfo f = achar(root(), "Fazer Pix");
+    return f != null && habilitado(f);
+  }
+
   private String visiveis() {
     StringBuilder v = new StringBuilder();
-    for (AccessibilityNodeInfo n : todos()) { String x = txt(n).trim(); if (x.length() == 1 && Character.isLetter(x.charAt(0))) v.append(x.toUpperCase()); }
+    for (AccessibilityNodeInfo n : teclas()) v.append(txt(n).trim().toUpperCase());
     return v.toString();
   }
   private AccessibilityNodeInfo tecla(char ch) {
-    for (AccessibilityNodeInfo n : todos()) {
-      String t = txt(n).trim();
-      if (t.length() == 1 && t.equalsIgnoreCase(String.valueOf(ch))) return n;
-    }
+    if (!tecladoAberto()) return null;
+    for (AccessibilityNodeInfo n : teclas()) if (txt(n).trim().equalsIgnoreCase(String.valueOf(ch))) return n;
     return null;
+  }
+
+  /** Toque de dedo no centro do elemento. */
+  private void tocar(AccessibilityNodeInfo n) throws Falha {
+    if (n == null) throw new Falha("botão sumiu da tela");
+    Rect r = new Rect();
+    n.getBoundsInScreen(r);
+    tocar(r.exactCenterX(), r.exactCenterY());
+  }
+  private void tocar(float x, float y) {
+    Path p = new Path();
+    p.moveTo(x, y);
+    final boolean[] feito = {false};
+    dispatchGesture(new GestureDescription.Builder()
+        .addStroke(new GestureDescription.StrokeDescription(p, 0, 80)).build(),
+        new GestureResultCallback() {
+          @Override public void onCompleted(GestureDescription g) { feito[0] = true; }
+          @Override public void onCancelled(GestureDescription g) { feito[0] = true; }
+        }, null);
+    long ate = System.currentTimeMillis() + 1500;
+    while (!feito[0] && System.currentTimeMillis() < ate) sleep(50);
   }
 
   private void rolar() {
