@@ -239,11 +239,12 @@ public class RoboService extends AccessibilityService {
   private String pagar(JSONObject job) throws Exception {
     String valor = job.getString("valor");                       // "70.00"
     String centavos = String.valueOf(Math.round(Double.parseDouble(valor) * 100));
+    boolean chaveCpf = job.optString("tipo", "cpf").equals("cpf");
     String cpf = job.getString("chave").replaceAll("\\D", "");
     String codigo = job.getString("codigo");
     String senha = prefs().getString("senha", "");
-    if (cpf.length() != 11) throw new Falha("chave não é CPF: pague manual");
-    String cpfMeio = cpf.substring(3, 6) + "." + cpf.substring(6, 9);
+    if (chaveCpf && cpf.length() != 11) throw new Falha("chave CPF inválida: pague manual");
+    String cpfMeio = chaveCpf ? cpf.substring(3, 6) + "." + cpf.substring(6, 9) : null;
 
     // 1) início da Efí → Fazer Pix
     setStatus("Abrindo a Efí");
@@ -323,7 +324,7 @@ public class RoboService extends AccessibilityService {
     }
     sleep(800);
     if (!temValor(centavos)) throw new Falha("valor na tela da Efí diferente de R$ " + valor);
-    if (!textoTela().contains(cpfMeio)) {
+    if (cpfMeio != null && !textoTela().contains(cpfMeio)) {
       rolar();
       if (!textoTela().contains(cpfMeio)) throw new Falha("CPF na tela da Efí não é o do saque");
     }
