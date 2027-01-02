@@ -530,13 +530,24 @@ public class RoboService extends AccessibilityService {
   }
 
   /** Algum texto da tela com vírgula e os mesmos dígitos do valor (70,00 / R$ 1.234,56). */
+  private static final java.util.regex.Pattern VALOR =
+      java.util.regex.Pattern.compile("(\\d{1,3}(?:\\.\\d{3})+|\\d+),(\\d{2})(?!\\d)");
+
+  /** Valores "x,yy" na tela, em centavos. */
+  private List<String> valores() {
+    List<String> l = new ArrayList<>();
+    for (AccessibilityNodeInfo n : todos())
+      for (CharSequence c : new CharSequence[] {n.getText(), n.getContentDescription()}) {
+        if (c == null) continue;
+        java.util.regex.Matcher m = VALOR.matcher(c);
+        while (m.find()) l.add((m.group(1).replace(".", "") + m.group(2)).replaceFirst("^0+(?=\\d)", ""));
+      }
+    return l;
+  }
+
   private boolean temValor(String centavos) {
-    for (AccessibilityNodeInfo n : todos()) {
-      String t = txt(n);
-      if (!t.contains(",") || t.length() > 40) continue;
-      String d = t.replaceAll("\\D", "").replaceFirst("^0+(?=\\d)", "");
-      if (d.equals(centavos)) return true;
-    }
+    if (valores().contains(centavos)) return true;
+    add("Valores na tela da Efí: " + valores());
     return false;
   }
 
