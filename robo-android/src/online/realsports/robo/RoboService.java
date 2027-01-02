@@ -248,11 +248,30 @@ public class RoboService extends AccessibilityService {
     setStatus("Abrindo a Efí");
     String pk = efiPkg();
     long fim = System.currentTimeMillis() + 45000;
+    int logins = 0;
     while (true) {
       if (System.currentTimeMillis() > fim) throw new Falha("não achei o botão Fazer Pix na Efí");
       AccessibilityNodeInfo r = root();
       if (r == null || !pk.equals(String.valueOf(r.getPackageName()))) { abrirEfi(); sleep(3000); continue; }
       if (achar(r, "Pix Copia e Cola") != null) break;
+      if (achar(r, "Informe sua senha") != null || achar(r, "Acesse sua conta") != null) {
+        String login = prefs().getString("login", "");
+        if (login.isEmpty()) throw new Falha("a Efí pediu a senha de login: salve ela no app do robô");
+        if (++logins > 1) throw new Falha("a Efí não entrou com a senha de login salva: confira a senha");
+        AccessibilityNodeInfo c = null;
+        for (AccessibilityNodeInfo n : todos()) if (n.isEditable()) { c = n; break; }
+        if (c == null) { sleep(1000); continue; }
+        setStatus("Entrando na Efí");
+        Bundle lb = new Bundle();
+        lb.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, login);
+        c.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, lb);
+        sleep(800);
+        AccessibilityNodeInfo e = achar(root(), "Entrar");
+        if (e != null) clicar(e);
+        sleep(6000);
+        fim += 20000;
+        continue;
+      }
       AccessibilityNodeInfo b = achar(r, "Fazer Pix");
       if (b != null) { clicar(b); sleep(1500); continue; }
       performGlobalAction(GLOBAL_ACTION_BACK);

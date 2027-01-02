@@ -83,6 +83,22 @@ public class MainActivity extends Activity {
       toast("Senha salva só neste celular");
     });
 
+    texto(l, "Senha de login da Efí (a que ela pede ao abrir)", 17);
+    EditText login = new EditText(this);
+    login.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+    login.setTextColor(Color.WHITE);
+    login.setHint(prefs().getString("login", "").isEmpty() ? "digite a senha de login" : "senha de login salva (digite para trocar)");
+    login.setHintTextColor(Color.GRAY);
+    l.addView(login);
+    botao(l, "Salvar senha de login", v -> {
+      String s = login.getText().toString();
+      if (s.isEmpty()) { toast("Digite a senha de login"); return; }
+      prefs().edit().putString("login", s).apply();
+      login.setText("");
+      login.setHint("senha de login salva (digite para trocar)");
+      toast("Senha de login salva só neste celular");
+    });
+
     texto(l, "3. Teste: paga R$ 0,01 para o seu CPF", 17);
     EditText cpf = new EditText(this);
     cpf.setInputType(InputType.TYPE_CLASS_NUMBER);
