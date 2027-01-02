@@ -249,7 +249,7 @@ public class RoboService extends AccessibilityService {
     setStatus("Abrindo a Efí");
     String pk = efiPkg();
     long fim = System.currentTimeMillis() + 45000;
-    int logins = 0, pins = 0;
+    int logins = 0, pins = 0, continuar = 0;
     while (true) {
       if (System.currentTimeMillis() > fim) throw new Falha("não achei o botão Fazer Pix na Efí");
       AccessibilityNodeInfo r = root();
@@ -261,6 +261,15 @@ public class RoboService extends AccessibilityService {
       }
       if (r == null || !pk.equals(String.valueOf(r.getPackageName()))) { abrirEfi(); sleep(3000); continue; }
       if (achar(r, "Pix Copia e Cola") != null) break;
+      AccessibilityNodeInfo cc = achar(r, "Continuar como");
+      if (cc != null && achar(r, "Fazer Pix") == null) {
+        if (++continuar > 3) throw new Falha("a Efí ficou na tela Continuar como");
+        setStatus("Entrando na Efí");
+        clicar(cc);
+        sleep(4000);
+        fim += 15000;
+        continue;
+      }
       if (achar(r, "Informe sua senha") != null || achar(r, "Acesse sua conta") != null) {
         String login = prefs().getString("login", "");
         if (login.isEmpty()) throw new Falha("a Efí pediu a senha de login: salve ela no app do robô");
