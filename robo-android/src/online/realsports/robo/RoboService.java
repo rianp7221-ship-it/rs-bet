@@ -381,16 +381,7 @@ public class RoboService extends AccessibilityService {
         sleep(400);
         fazer = achar(root(), "Fazer Pix");
       }
-      if (fazer != null && !sucesso()) {
-        String antes = retrato();
-        tocar(fazer);
-        long mudou = System.currentTimeMillis() + 8000;
-        while (antes.equals(retrato()) && System.currentTimeMillis() < mudou) sleep(250);
-        if (antes.equals(retrato()) && !sucesso()) {
-          fazer = achar(root(), "Fazer Pix");
-          if (fazer != null && habilitado(fazer)) tocar(fazer);
-        }
-      }
+      if (fazer != null && !sucesso()) tocar(fazer);
     }
     setStatus("Esperando a confirmação da Efí");
     fim = System.currentTimeMillis() + 60000;
